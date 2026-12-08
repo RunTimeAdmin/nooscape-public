@@ -7,7 +7,7 @@ import { Link } from "wouter";
  * pages have no read of their own, no form and no script, so there is nothing on them to fail while the server is busy.
  */
 export const linkClass = "text-ns-radar underline underline-offset-4 hover:text-ns-ink";
-export const headingClass = "mt-12 text-xl font-medium tracking-[-.03em] text-[#F2FFF5]";
+export const headingClass = "mt-12 text-xl font-medium tracking-[-.02em] text-[#F2FFF5]";
 export const textClass = "mt-3 max-w-prose text-base leading-7 text-ns-ink-dim";
 export const listClass = "mt-3 max-w-prose list-disc space-y-2 pl-5 text-base leading-7 text-ns-ink-dim";
 
@@ -42,7 +42,7 @@ export function InfoPage({ title, eyebrow, heading, changed, children }: { title
 
       <article className="mx-auto max-w-3xl px-5 pb-16 pt-6">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 className="mt-2 text-3xl font-medium tracking-[-.04em] text-[#F2FFF5] sm:text-4xl">{heading}</h1>
+        <h1 className="mt-2 text-3xl font-medium tracking-[-.02em] text-[#F2FFF5] sm:text-4xl">{heading}</h1>
         {changed && <p className="mt-3 font-mono text-xs uppercase tracking-[.14em] text-ns-ink-dim">Last changed {changed}</p>}
         {children}
 

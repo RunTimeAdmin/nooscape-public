@@ -36,7 +36,7 @@ function CatchShell({ title, lead, children }: { title: string; lead: string; ch
       </header>
       <div className="mx-auto max-w-3xl px-5 pb-16 pt-6">
         <p data-owl-avoid="" className="eyebrow">Owl&rsquo;s Catch</p>
-        <h1 data-owl-avoid="" className="mt-2 text-3xl font-medium tracking-[-.04em] text-[#F2FFF5] sm:text-4xl">{title}</h1>
+        <h1 data-owl-avoid="" className="mt-2 text-3xl font-medium tracking-[-.02em] text-[#F2FFF5] sm:text-4xl">{title}</h1>
         <p data-owl-avoid="" className="mt-3 max-w-prose text-sm leading-6 text-ns-ink-dim">{lead}</p>
         <div className="mt-6">{children}</div>
       </div>

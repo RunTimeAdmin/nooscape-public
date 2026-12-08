@@ -26,6 +26,11 @@ export async function runApprovedRobinhoodReputationSource(
   if (trigger === "replay" || (trigger === "scheduled" && source.executionPolicy !== "scheduled")) {
     throw new Error("Scheduled reputation runs require the scheduled execution policy, and replays are rejected outright.");
   }
+  // The backward leg is operator-paced on purpose (a human-paced throttle
+  // defense), so an unattended run is only ever the forward ratings fill.
+  if (trigger === "scheduled" && mode !== "activity") {
+    throw new Error("Scheduled reputation runs are the forward ratings fill only; the backfill is operator-paced.");
+  }
 
   // A mode that cannot run from the persisted cursor (a backfill click after
   // rb:done, or a ratings fill before the backfill reaches genesis) is refused

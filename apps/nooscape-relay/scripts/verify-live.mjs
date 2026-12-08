@@ -44,6 +44,9 @@ const FRESHNESS_HOURS = {
   erc8004_gnosis: 36,
   // And the Celo identity pass (migration 0061).
   erc8004_celo: 36,
+  // The Robinhood ratings walk runs every hour (migration 0062); the worker runs two due sources a tick, so six hours is a few missed runs.
+  // Added after the walk caught up (2026-12-03): with it in the first deploy of 0062 the deploy was sent back, see the 2026-11-27 note.
+  erc8004_reputation: 6,
 };
 
 const results = [];

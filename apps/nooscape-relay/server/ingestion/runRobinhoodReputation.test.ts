@@ -103,3 +103,20 @@ describe("the existing trigger guards still come first", () => {
     expect(mocks.beginIngestionRun).not.toHaveBeenCalled();
   });
 });
+
+describe("the scheduled ratings fill, once migration 0062 has handed the source to the scheduler", () => {
+  it("runs the forward fill unattended from a forward cursor and records a completed scheduled run", async () => {
+    await runApprovedRobinhoodReputationSource(source(FORWARD_CURSOR, "scheduled"), "scheduled", "activity");
+    expect(mocks.beginIngestionRun).toHaveBeenCalledWith(expect.anything(), "scheduled");
+    expect(mocks.fetchRobinhoodReputationRegistry).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ mode: "activity" }));
+    expect(mocks.finishIngestionRun).toHaveBeenCalledWith(expect.objectContaining({ status: "completed" }));
+  });
+
+  it("never runs the backward leg unattended, even on a scheduled source", async () => {
+    for (const cursor of [null, "rb:12058837"]) {
+      await expect(runApprovedRobinhoodReputationSource(source(cursor, "scheduled"), "scheduled", "activity")).rejects.toThrow(/still backward/);
+      await expect(runApprovedRobinhoodReputationSource(source(cursor, "scheduled"), "scheduled", "backfill")).rejects.toThrow(/forward ratings fill only/);
+    }
+    expect(mocks.fetchRobinhoodReputationRegistry).not.toHaveBeenCalled();
+  });
+});

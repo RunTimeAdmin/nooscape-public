@@ -28,7 +28,7 @@ export function ScaffoldPage({ eyebrow, title, lead, notice }: { eyebrow: ReactN
       </header>
       <div className="mx-auto max-w-3xl px-5 pb-16 pt-6">
         <p className="eyebrow">{eyebrow}</p>
-        <h1 className="mt-2 text-3xl font-medium tracking-[-.04em] text-[#F2FFF5] sm:text-4xl">{title}</h1>
+        <h1 className="mt-2 text-3xl font-medium tracking-[-.02em] text-[#F2FFF5] sm:text-4xl">{title}</h1>
         <p className="mt-3 max-w-prose text-sm leading-6 text-ns-ink-dim">{lead}</p>
         <p role="note" className="mt-6 rounded-xl border border-white/[.08] bg-black/20 px-3.5 py-3 text-sm leading-6 text-ns-ink-dim">{notice}</p>
         <footer className="mt-10 border-t border-white/[.08] pt-6">

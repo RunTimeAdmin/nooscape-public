@@ -2,8 +2,9 @@ import { and, eq, sql } from "drizzle-orm";
 import { drizzle, type MySql2Database } from "drizzle-orm/mysql2";
 import { readFile } from "node:fs/promises";
 import { createConnection, createPool } from "mysql2/promise";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "../drizzle/schema";
+import { BASE_CHAIN } from "./ingestion/erc8004Chains";
 
 /**
  * Database-backed tests of the EVM activity ledger with TWO chains in it. The
@@ -43,6 +44,7 @@ const X = "0x" + "c".repeat(40);
 const Y = "0x" + "d".repeat(40);
 const rhKey = (id: number) => `eip155:4663:${REGISTRY}:${id}`;
 const bscKey = (id: number) => `eip155:56:${REGISTRY}:${id}`;
+const baseKey = (id: number) => `eip155:8453:${REGISTRY}:${id}`;
 const tx = (n: number) => "0x" + n.toString(16).padStart(64, "0");
 
 type Event = { kind: "mint" | "secondary" | "uri_update"; externalKey: string; blockNumber: number; transactionHash: string; logIndex: number; fromAddress: string | null; toAddress: string | null };
@@ -221,6 +223,44 @@ describe.skipIf(!dbReachable)("two EVM identity chains in one ledger", () => {
       ["secondary", false],
       ["uri_update", false],
     ]);
+  });
+
+  it("gives a Base token the hour of the block time it was minted at, in the stored count and when its events are read back", async () => {
+    // A Base agent is read back while its switch is on.
+    vi.stubEnv("VITE_FEATURES", "chain_base");
+    // The Base protocol is a manual migration.
+    const { splitMigrationStatements } = await import("./dbMigrations");
+    for (const statement of splitMigrationStatements(await readFile("drizzle/0046_multichain_erc8004_protocols.sql", "utf8"))) await writer.execute(sql.raw(statement));
+    const [{ id: operatorId }] = await writer.select({ id: schema.users.id }).from(schema.users).where(eq(schema.users.openId, "evm-scope-operator"));
+    await writer.insert(schema.ingestionSources).values({ id: "src-base", sourceKey: BASE_CHAIN.sourceKey, label: "Base", protocol: "erc8004_base", rootUrl: "https://base-mainnet.g.alchemy.com", allowedHostname: "base-mainnet.g.alchemy.com", state: "active", createdByUserId: operatorId });
+    // Mint block, transfer block, whether the transfer is inside the hour. Base went from 2 s to 0.2 s a block at 53,556,155; the last five
+    // are real (tokens 1173273, 1173277, 1173287, 1173283 and 1173274, read from the chain on 2026-11-25).
+    const cases = [
+      [53_556_154, 53_557_954, true],
+      [53_556_154, 53_557_955, false],
+      [53_556_155, 53_574_155, true],
+      [53_556_155, 53_574_156, false],
+      [54_927_827, 54_931_580, true],
+      [54_932_987, 54_935_784, true],
+      [54_933_176, 54_936_198, true],
+      [54_933_082, 54_938_260, true],
+      [54_932_869, 54_938_483, true],
+    ] as const;
+    await writer.insert(schema.agentDirectoryEntries).values(cases.map((_, id) => ({ id: `e-base-${id}`, sourceId: "src-base", externalKey: baseKey(id), displayName: `Base agent ${id}`, protocol: "erc8004_base" as const })));
+    await db.applyAgentDirectoryActivityWindow({
+      source: (await db.getIngestionSource("src-base"))!,
+      handoutBlockWindow: BASE_CHAIN.handoutBlockWindow,
+      handoutWindowChange: BASE_CHAIN.handoutWindowChange,
+      incrementalRollup: true,
+      activity: cases.flatMap(([minted, sent], id) => [mint(baseKey(id), minted, X), secondary(baseKey(id), sent, X, Y)]),
+    });
+    for (const [id, [minted, sent, isHandout]] of cases.entries()) {
+      const row = await entryRow(`e-base-${id}`);
+      expect([row.mintBlock, row.secondaryTransferCount, row.handoutCount], `${minted} ${sent}`).toEqual([minted, 1, isHandout ? 1 : 0]);
+      const read = await db.getAgentDirectoryEntry(`e-base-${id}`);
+      expect(read!.activity!.events.map(event => [event.kind, event.isHandout]), `${minted} ${sent}`).toEqual([["mint", false], ["secondary", isHandout]]);
+    }
+    vi.unstubAllEnvs();
   });
 
   it("recomputes only the entries a window named when the rollup is incremental", async () => {

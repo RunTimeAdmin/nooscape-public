@@ -82,7 +82,7 @@ describe("the full field", () => {
   it("is a page at /field with a heading, a way back, and a link in the menu", () => {
     expect(app).toContain('<Route path="/">{() => <Home key="home" />}</Route>');
     expect(app).toContain('<Route path="/field">{() => <Home key="field" view="field" />}</Route>');
-    expect(fieldBranch).toContain('<h1 className="mt-2 text-3xl font-medium tracking-[-.04em] text-[#F2FFF5]">The field, in full</h1>');
+    expect(fieldBranch).toContain('<h1 className="mt-2 text-3xl font-medium tracking-[-.02em] text-[#F2FFF5]">The field, in full</h1>');
     expect(fieldBranch).toContain("Back to the Noosphere");
     expect(read("../components/home/headerModel.ts")).toContain('{ label: "The full field", href: "/field" },');
   });

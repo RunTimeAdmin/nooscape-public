@@ -10,7 +10,8 @@ re-probed independently via the owned keyless RPC unless marked otherwise.
 > **Addendum 2026-10-12 — the rollout below is finished through step 6.** The backward walk reached
 > `rb:done` (2026-10-11 19:58:30Z), the §6.3 reconciliation PASSED (642 NewFeedback + 137
 > FeedbackRevoked = the chain re-scan exactly; chain-order rank == feedbackIndex on all 505 pairs;
-> 310 agents, 8 rater addresses), the anchored forward walk (`fw:`) carries the live tail, and the
+> 310 agents, 8 rater addresses), the anchored forward walk (`fw:`) was built to carry the live tail (it was
+> never started: see the addendum of 2026-11-25), and the
 > public per-rating surface shipped in `5fc6be8` (2026-10-12): `server/ratingsSurface.ts` (pure
 > parser/formatter/revocation-join helpers), a `ratings` block on `liveData.directoryEntry` for
 > erc8004 entries (one active `erc8004_reputation` source, chain-ordered rows, `measuredThroughBlock`
@@ -211,8 +212,9 @@ to `rb:done` is provably empty windows.
 5. ✅ `rb:done` reconciliation against §6 — PASSED (§6.3).
 6. ✅ Public surface (per-rating list under each agent) — shipped 2026-10-12 (`5fc6be8`; see the
    status addendum above).
-7. [ ] Automation (0017-style policy flip) only after the forward walk has run unattended-clean for a
-   full day — the ratings ledger earns scheduling the same way the activity walk did.
+7. [x] Automation (0017-style policy flip) only after the forward walk has run unattended-clean for a
+   full day — the ratings ledger earns scheduling the same way the activity walk did. Done by migration 0062 (2026-11-26) after one
+   attended run instead; see the addendum of 2026-11-26 for why.
 
 ## Addendum 2026-10-13: the "fail=2" was operator-mistake refusals, not faults
 
@@ -248,3 +250,44 @@ The scheduled-flip decision for this source (todo item 54) is unchanged: it stil
 From the outside audit of 2026-11-05 (finding R15). The decoder read the `value` word of a NewFeedback log as if it were a 128-bit two's complement number with zeros above it. The ABI sends an int128 sign-extended to the full 32 bytes, so a rating of -5 arrives as `ff...fb` and was decoded as 2^256 - 2^128 - 5, a 78-digit positive number. The test fixture wrote a negative the same wrong way (zeros above 128 bits), so the test passed. The decoder now reads the word as a 256-bit two's complement number and accepts it only if the result fits an int128; a word that does not (no Solidity contract emits one) is counted as rejected like any other malformed log. The BNB rater ledger reuses the decoder, so it is covered. The fixture now sign-extends, and the tests cover -5, -1, 0, the largest and smallest int128, the word for -5 written out, and four words that must be refused.
 
 Rows already stored are not corrected, because the ledger is insert-only (`INSERT IGNORE`): a wrongly read value is a number too long for its column, which was clipped (Robinhood, `decimal(39,0)`) or cut (BNB, `varchar(40)`). Whether any such row exists is not visible from the code. A count by query is in the operator's SQL pack for this finding; if it is above zero, those rows are deleted and their windows read again.
+
+## Addendum 2026-11-25: the forward walk was never started, and a walk that is behind is not measured
+
+Found on 25 November 2026 while comparing the rating counts of other explorers with ours. The source was still `manual_only`
+with its cursor at `rb:done`, last run on 11 October 19:58Z: no **Fill ratings** run was ever made, so nothing after block
+86,073,111 had been read while the chain's head was 123,098,382. The site gave 641 ratings for Robinhood Chain as if it were
+current. A count from the chain found 18,658 more ratings and 9,549 more revocations, on 1,108 agents, 1,106 of them listed.
+Nothing failed, so nothing warned: a source that is run by hand and is not run has no error.
+
+Two changes, so that the catch-up can be made safely and a stall cannot be shown as a fact again:
+
+1. **A walk that is behind is not measured.** `ratingsWalkCurrent` (`server/ratingsSurface.ts`) compares the ratings walk with the
+   identity walk of the same chain. A ratings walk that has not gone forward, or is more than one run (2,000,000 blocks) behind, or
+   has no identity position to be compared with, is not current. The chain's "Ratings recorded" figure, `ratings_recorded` in the stats answer,
+   an agent's `ratings` and the revoked-feedback flag are then null ("not measured"), never a number and never zero. They come back by
+   themselves when the walk has caught up.
+2. **What the walk catches up on is history for webhooks.** Webhooks date a rating by when it was recorded, so the catch-up would
+   have sent ratings weeks old as new. A rating at or before block 123,098,382 (`RATING_EVENTS_AFTER_BLOCK`) is never an event.
+   A rating after it is, even if the walk reads it some days late. No key had a watch or a webhook on the day this was made.
+
+Left to do, in order: one clean attended **Fill ratings** run (step 7's condition), then the scheduled flip (about 19 runs to catch up).
+
+## Addendum 2026-11-26: the forward walk runs every hour (migration 0062)
+
+The operator pressed **Fill ratings** once. The run started at 2026-11-26 00:01:56Z and took a second: six requests, 71 ratings accepted,
+none rejected, no error, and the cursor went from `rb:done` to `fw:88073111`, the walk's first forward position. That is the clean
+attended run the addendum of 2026-11-25 asked for.
+
+Migration 0062 hands the source to the scheduler every hour. Step 7 asked for a full unattended-clean day first, which a source that
+only runs by hand cannot give, and a daily press would have taken weeks to catch up: one run reads at most 2,000,000 blocks, the walk
+was about 35,300,000 blocks behind the identity walk, and the chain makes about 22,000 blocks an hour. Hourly, the walk is within one
+run of the identity walk after about 17 runs, and the ratings come back by themselves then. The first day of scheduled runs is the
+unattended day step 7 wanted. The first deploy, on 2026-11-27, also held the source to a success within 6 hours; the deploy's live-check
+comparison failed on that (the last success was the press of the day before, and the old build cannot run the source on a schedule) and
+sent the build back after 0062 had applied. The limit was taken out so the build could go live, and put back on 2026-12-03 after the walk had caught up (on 2026-12-02 it was
+about 16,000 blocks behind the identity walk, under an hour of chain).
+
+The guards: the flip touches only the approved key, active, manual-only, with an `fw:` cursor, a recorded success and no failure, so a
+walk still at `rb:done` or going backward is never handed over. `runSource` no longer rejects the protocol outright, and a scheduled run
+is always the forward fill; the adapter now also refuses a scheduled backfill, so the backward leg stays human-paced whatever calls it.
+`robinhoodRatingsScheduledFlip.test.ts` holds the guards on MySQL 8 and MariaDB.

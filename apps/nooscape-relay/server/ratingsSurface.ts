@@ -22,6 +22,26 @@ const APPROVED_IDENTITY_REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
 /** What a Robinhood identity directory entry's externalKey starts with; the rated agent's token id follows it. */
 export const REPUTATION_KEY_PREFIX = `eip155:4663:${APPROVED_IDENTITY_REGISTRY}:`;
 
+/** One forward run of the ratings walk reads this many blocks (ROBINHOOD_FORWARD_WINDOW_BLOCKS): a walk more than one run back is behind. */
+export const RATINGS_BEHIND_BLOCKS = 2_000_000;
+
+const forwardBlock = (cursor: string | null): number | null => {
+  const match = /^fw:(\d{1,15})#/.exec((cursor ?? "").trim());
+  return match ? Number(match[1]) : null;
+};
+
+/**
+ * Whether the ratings walk has kept up with the chain, judged against the identity walk of the same chain. A ratings walk that has not
+ * gone forward (`rb:done` included, its position until the first forward run), one more than a run behind, and an identity walk with no
+ * forward position to compare with are all not current: the ratings are then not measured, which is never shown as a number or as zero.
+ */
+export function ratingsWalkCurrent(reputationCursor: string | null, identityCursors: ReadonlyArray<string | null>): boolean {
+  const read = forwardBlock(reputationCursor);
+  const heads = identityCursors.map(forwardBlock).filter((block): block is number => block !== null);
+  if (read === null || heads.length === 0) return false;
+  return Math.max(...heads) - read <= RATINGS_BEHIND_BLOCKS;
+}
+
 /** One ledger row for a rated agent, before the revocation join. */
 export type RatingsEventInput = {
   kind: "new_feedback" | "feedback_revoked" | "response_appended";

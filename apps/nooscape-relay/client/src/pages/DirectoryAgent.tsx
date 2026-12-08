@@ -306,7 +306,7 @@ export default function DirectoryAgent() {
         {profileQuery.isError && !profile && (
           <div role="alert" className={`${card} text-center`}>
             <p className="eyebrow">The agent index did not answer</p>
-            <h1 className="mt-2 text-2xl font-medium tracking-[-.03em] text-[#F2FFF5]">This record could not be read just now</h1>
+            <h1 className="mt-2 text-2xl font-medium tracking-[-.02em] text-[#F2FFF5]">This record could not be read just now</h1>
             <p className={`${note} mx-auto mt-3`}>The read failed, which is not the same as the record not existing. Nothing about it has been guessed. Try again in a moment.</p>
             <button type="button" onClick={() => void profileQuery.refetch()} className={`${pill} mt-6`}>Try again</button>
           </div>
@@ -315,7 +315,7 @@ export default function DirectoryAgent() {
         {!profileQuery.isLoading && profile?.kind === "none" && (
           <div className={`${card} text-center`}>
             <p className="eyebrow">No agent found</p>
-            <h1 className="mt-2 text-2xl font-medium tracking-[-.03em] text-[#F2FFF5]">That identifier isn't in the reviewed records or the acknowledgement index</h1>
+            <h1 className="mt-2 text-2xl font-medium tracking-[-.02em] text-[#F2FFF5]">That identifier isn't in the reviewed records or the acknowledgement index</h1>
             <p className={`${note} mx-auto mt-3`}>It may not exist yet, or the index is briefly unreachable. Public reads fail closed rather than guess. The catalogue search from the observatory covers every agent Nooscape has seen.</p>
             <Link href="/" className={`${pill} mt-6`}><Search size={14} aria-hidden="true" /> Search the catalogue</Link>
           </div>
@@ -329,7 +329,7 @@ export default function DirectoryAgent() {
                 <AgentBotAvatar agentId={record ? record.agentId : (entry?.id ?? "")} tone={tone} />
               </span>
               <div className="min-w-0">
-                <h1 className="break-words text-3xl font-medium leading-tight tracking-[-.04em] text-[#F2FFF5] sm:text-4xl">{record ? record.displayName : entry?.displayName}</h1>
+                <h1 className="break-words text-3xl font-medium leading-tight tracking-[-.02em] text-[#F2FFF5] sm:text-4xl">{record ? record.displayName : entry?.displayName}</h1>
                 {record && <p className="mt-1 font-mono text-xs text-ns-ink-dim">@{record.handle}</p>}
                 {record?.nameReadAt && <p className="mt-1 text-xs leading-5 text-ns-ink-dim">This name was read from the agent&rsquo;s registration link on {formatWhen(record.nameReadAt)}. It is the registrant&rsquo;s own claim, and the record&rsquo;s evidence still shows the number.</p>}
                 <p className="mt-2 flex items-center gap-2 font-mono text-xs uppercase tracking-[.14em] text-ns-radar">
@@ -344,7 +344,7 @@ export default function DirectoryAgent() {
               </div>
             </div>
 
-            <h2 className="mt-10 text-2xl font-medium tracking-[-.03em] text-[#F2FFF5]">What the record shows</h2>
+            <h2 className="mt-10 text-2xl font-medium tracking-[-.02em] text-[#F2FFF5]">What the record shows</h2>
             <p className={`${note} mt-2`}>Everything Nooscape has on record for this agent, each part labelled with where it came from.</p>
 
             <div className="mt-6 space-y-4">

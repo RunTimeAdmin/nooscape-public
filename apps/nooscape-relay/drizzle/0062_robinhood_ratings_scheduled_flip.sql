@@ -1,0 +1,25 @@
+-- Robinhood Chain ratings walk scheduled flip (migration 0062). Step 7 of docs/reputation-ingest-2026-10-11.md: the ratings source moves
+-- from operator-paced to the scheduler, so the forward ratings walk keeps up with the chain by itself and no one has to press "Fill ratings".
+-- Every hour.
+--
+-- Why now: the walk stood still from 11 October to 26 November 2026 because no one pressed the button (addendum of 2026-11-25). The
+-- operator's one attended Fill ratings run, on 2026-11-26 at 00:01Z, moved the cursor from rb:done to its first forward position (fw:88,073,111)
+-- in six requests and a second, 71 ratings accepted, none rejected, no error. That is the clean attended run the addendum asked for.
+--
+-- Preconditions, all encoded in the WHERE so a fresh or unhealthy deployment never wakes up to an unattended walk: the row is the approved
+-- ratings source (by its key), it is active, it is still manual_only (so running this file again is a no-op and an operator's later cadence
+-- change is never overwritten), its cursor is a forward position (`fw:`, so a walk still at rb:done or going backward is never handed over:
+-- the backward leg is human-paced on purpose), it has a recorded success, and it has no recorded failure. The protocol is not named, as in
+-- 0050 to 0061. The key is unique, and only the reputation walk writes a cursor under it (the identity walk's own `fw:` cursor is on another key).
+--
+-- Unlike the chain passes (0050 to 0061), this flip is meant to be deployed while the walk is still behind: the catch-up is what the schedule
+-- is for. One run reads at most 2,000,000 blocks (ROBINHOOD_FORWARD_WINDOW_BLOCKS); on 2026-11-26 the walk was about 35,300,000 blocks behind
+-- the identity walk, and the chain makes about 22,000 blocks an hour, so hourly runs are within one run of it after about 17 runs, under a day. Until then the
+-- ratings read "not measured" (ratingsWalkCurrent, server/ratingsSurface.ts), and what the catch-up reads is never a webhook event
+-- (RATING_EVENTS_AFTER_BLOCK). The worker runs at most two due sources a tick, so a run can come a tick or two late; the hour is a floor.
+--
+-- What the unattended walk is: runApprovedRobinhoodReputationSource in activity mode, a bounded, reorg-checked forward window that writes
+-- only ratings ledger rows (INSERT IGNORE), adds no agent and can add no reviewed record. It refuses a scheduled trigger unless this row holds
+-- the scheduled policy. nextRunAt uses NOW(), not UTC_TIMESTAMP(), for the reason migration 0031 records. The worker's maxSourcesPerTick and
+-- interval are not touched.
+UPDATE `ingestion_sources` SET `executionPolicy` = 'scheduled', `scheduleMinutes` = 60, `nextRunAt` = NOW() WHERE `sourceKey` = 'robinhood-erc8004-reputation-registry' AND `state` = 'active' AND `executionPolicy` = 'manual_only' AND `cursor` LIKE 'fw:%' AND `lastSuccessfulAt` IS NOT NULL AND `failureCount` = 0;

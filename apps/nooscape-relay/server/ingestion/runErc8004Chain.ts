@@ -294,6 +294,7 @@ export async function runApprovedErc8004ChainSource(
               source,
               activity,
               handoutBlockWindow: chain.handoutBlockWindow,
+              handoutWindowChange: chain.handoutWindowChange,
               incrementalRollup: true,
               rollupTarget: "registry",
             });

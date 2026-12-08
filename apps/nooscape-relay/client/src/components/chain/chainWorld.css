@@ -68,9 +68,9 @@
   gap: 7px;
   text-decoration: none;
 }
-.cw-back:hover {
+@media (hover: hover) { .cw-back:hover {
   color: var(--cw-accent);
-}
+} }
 .cw-main {
   max-width: 1536px;
   padding: 36px 28px 48px;
@@ -108,7 +108,7 @@
   margin: 8px 0 14px;
   font-size: clamp(36px, 4.3vw, 68px);
   font-weight: 500;
-  letter-spacing: -0.055em;
+  letter-spacing: -.02em;
   line-height: 1.02;
 }
 .cw-title span {
@@ -157,12 +157,16 @@
   color: var(--link-accent);
   font-size: 12px;
 }
-.cw-chain-link:hover,
 .cw-chain-link[aria-current="page"] {
   border-color: var(--link-accent) !important;
   color: #e8f2ed;
   background: color-mix(in srgb, var(--link-accent) 8%, transparent);
 }
+@media (hover: hover) { .cw-chain-link:hover {
+  border-color: var(--link-accent) !important;
+  color: #e8f2ed;
+  background: color-mix(in srgb, var(--link-accent) 8%, transparent);
+} }
 .cw-navigation-note {
   margin-left: auto;
   font-size: 12px;
@@ -191,7 +195,7 @@
   font-weight: 400;
   font-size: 26px;
   color: #edf5ed;
-  letter-spacing: -0.045em;
+  letter-spacing: -.02em;
 }
 .cw-stat span {
   font-size: 12px;
@@ -307,7 +311,7 @@
 }
 .cw-inspector-content h2 {
   font-size: 19px;
-  letter-spacing: -0.03em;
+  letter-spacing: -.02em;
   font-weight: 400;
   margin: 4px 0 8px;
   overflow-wrap: anywhere;
@@ -628,10 +632,10 @@
   display: grid;
   place-items: center;
 }
-.cw-camera button:hover {
+@media (hover: hover) { .cw-camera button:hover {
   background: #ffffff0e;
   color: var(--cw-accent);
-}
+} }
 .cw-camera span {
   font-family: "DM Mono", monospace;
   font-size: 12px;
@@ -679,17 +683,19 @@
   align-items: center;
   text-align: center;
 }
-.cw-entity:hover,
 .cw-entity:focus-visible,
 .cw-selected {
   z-index: 5;
 }
+@media (hover: hover) { .cw-entity:hover {
+  z-index: 5;
+} }
 .cw-entity-character {
   position: relative;
   display: block;
   width: 56px;
   height: 64px;
-  animation: cw-drift var(--cw-drift, 13s) ease-in-out var(--cw-phase, 0s) infinite;
+  animation: cw-drift var(--cw-drift, 13s) ease-in-out var(--cw-phase, 0s) 3 forwards;
   filter: drop-shadow(0 3px 8px color-mix(in srgb, var(--cw-accent) 16%, transparent));
   transition: filter 0.25s;
 }
@@ -723,17 +729,24 @@
   font-size: 12px;
   line-height: 1.4;
 }
-.cw-entity:hover .cw-entity-character,
 .cw-selected .cw-entity-character {
   filter: drop-shadow(0 0 16px color-mix(in srgb, var(--cw-accent) 40%, transparent));
 }
-.cw-entity:hover .cw-entity-platform,
+@media (hover: hover) { .cw-entity:hover .cw-entity-character {
+  filter: drop-shadow(0 0 16px color-mix(in srgb, var(--cw-accent) 40%, transparent));
+} }
 .cw-selected .cw-entity-platform {
   opacity: 1;
   width: 66px;
   border-color: var(--cw-accent) !important;
   box-shadow: 0 0 26px color-mix(in srgb, var(--cw-accent) 14%, transparent);
 }
+@media (hover: hover) { .cw-entity:hover .cw-entity-platform {
+  opacity: 1;
+  width: 66px;
+  border-color: var(--cw-accent) !important;
+  box-shadow: 0 0 26px color-mix(in srgb, var(--cw-accent) 14%, transparent);
+} }
 .cw-selected .cw-entity-name {
   color: var(--cw-accent);
 }
@@ -776,7 +789,7 @@
   color: var(--cw-accent);
 }
 .cw-traced .cw-entity-platform {
-  animation: cw-event-ring 2.6s ease-out infinite;
+  animation: cw-event-ring 2.6s ease-out 3 forwards;
   opacity: 1;
 }
 .cw-traced .cw-figure,
@@ -813,7 +826,6 @@
   border: 1px solid color-mix(in srgb, var(--cw-accent) 22%, transparent) !important;
   border-radius: 7px;
   background: #091215f0;
-  backdrop-filter: blur(14px);
   pointer-events: none;
 }
 .cw-event-beacon {
@@ -966,7 +978,7 @@
   margin: 6px 0 16px;
   font-size: clamp(18px, 2.1vw, 26px);
   font-weight: 400;
-  letter-spacing: -0.03em;
+  letter-spacing: -.02em;
   line-height: 1.3;
   color: #e7efe9;
 }
@@ -992,7 +1004,6 @@
 }
 .cw-share-segment[data-selected="true"] {
   background: var(--cw-accent);
-  box-shadow: 0 0 14px var(--cw-accent);
 }
 .cw-share-rest {
   flex: 1 1 0;
@@ -1055,10 +1066,12 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.cw-share-link:hover,
 .cw-share-link:focus-visible {
   color: #d3e6da;
 }
+@media (hover: hover) { .cw-share-link:hover {
+  color: #d3e6da;
+} }
 
 /* A scout stands in a cell of its own. Its name waits for the pointer, the focus or the selection, so a crowd of them never runs its labels together. */
 .cw-entity-figure {
@@ -1098,12 +1111,14 @@
   line-height: 1.5;
   color: #9fb9aa;
 }
-.cw-entity:hover .cw-entity-tag,
 .cw-entity:focus-visible .cw-entity-tag,
 .cw-selected .cw-entity-tag,
 .cw-traced .cw-entity-tag {
   display: block;
 }
+@media (hover: hover) { .cw-entity:hover .cw-entity-tag {
+  display: block;
+} }
 .cw-entity[data-edge="left"] .cw-entity-tag {
   left: -6px;
   transform: none;

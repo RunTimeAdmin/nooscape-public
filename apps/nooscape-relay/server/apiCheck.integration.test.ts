@@ -84,6 +84,7 @@ describe.skipIf(!dbReachable)("the pre-flight check against a real database", { 
     await source("src-bnb", "erc8004_bsc");
     await source("src-8004", "solana_8004");
     await source("src-rep", "erc8004_reputation");
+    for (const id of ["src-rh", "src-rep"]) await writer.update(schema.ingestionSources).set({ cursor: `fw:1000#0x${"ab".repeat(32)}` }).where(eq(schema.ingestionSources.id, id));
 
     const entry = (id: string, sourceId: string, protocol: (typeof schema.agentDirectoryEntries.$inferInsert)["protocol"], externalKey: string, extra: Partial<typeof schema.agentDirectoryEntries.$inferInsert> = {}) =>
       writer.insert(schema.agentDirectoryEntries).values({ id, sourceId, externalKey, displayName: id, protocol, registrant: WALLET, locatorHost: "alice.example", sourceSignalNote: "Seeded.", ...extra });
@@ -225,6 +226,23 @@ describe.skipIf(!dbReachable)("the pre-flight check against a real database", { 
     expect(cutRecord.data.ratings).toMatchObject({ rating_count: 200, truncated: true });
     const wholeRecord = (await (await fetch(`${base}/api/v1/agents/robinhood/13`)).json()) as Record<string, any>;
     expect(wholeRecord.data.ratings).toMatchObject({ rating_count: 200, truncated: false });
+  });
+
+  it("says not measured, not none, while the ratings read is behind the chain, in the check and in the agent record", async () => {
+    const at = (cursor: string) => writer.update(schema.ingestionSources).set({ cursor }).where(eq(schema.ingestionSources.id, "src-rep"));
+    await at("rb:done");
+    try {
+      const [result] = (await answer({ agent: { chain: "robinhood", id: "7" } })).data.results;
+      expect(result.flags.revoked_feedback).toMatchObject({ present: null, rating_count: null, revoked_count: null, revoked_share: null, measured_through_block: null });
+      expect(result.flags.revoked_feedback.basis).toContain("not read up to date");
+      const record = (await (await fetch(`${base}/api/v1/agents/robinhood/7`)).json()) as Record<string, any>;
+      expect(problems(schemaOf("AgentResponse"), record)).toEqual([]);
+      expect(record.data.ratings).toBeNull();
+    } finally {
+      await at(`fw:1000#0x${"ab".repeat(32)}`);
+    }
+    const [after] = (await answer({ agent: { chain: "robinhood", id: "7" } })).data.results;
+    expect(after.flags.revoked_feedback).toMatchObject({ present: true, rating_count: 4 });
   });
 
   it("answers for a wallet's listings newest first, narrows to a chain, and leaves out a hidden entry", async () => {

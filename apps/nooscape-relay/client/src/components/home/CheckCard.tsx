@@ -126,7 +126,7 @@ function FleetCard({ node, kind, onUnpin }: { node: ConstellationNode; kind: Sel
       <p className="font-mono text-xs text-ns-ink-dim">{fleet ? `${fleetKindLabel(fleet)}${fleet.name && (fleet.kind === "shared_link" || fleet.kind === "template") ? " · the name they record" : ""}` : node.handle}</p>
       {fleet && (
         <p className="mt-3 flex items-baseline gap-2">
-          <strong className="font-mono text-2xl leading-none tracking-[-.04em] text-[#F2FFF5]">{fleet.count.toLocaleString("en-US")}</strong>
+          <strong className="font-mono text-2xl leading-none tracking-[-.02em] text-[#F2FFF5]">{fleet.count.toLocaleString("en-US")}</strong>
           <span className="text-xs text-[#A9B8AE]">registrations</span>
         </p>
       )}

@@ -43,7 +43,7 @@ export function JustArrived() {
                   <p className="font-mono text-xs uppercase tracking-[.14em] text-[#819588]">{listedChainLabel(chain)}</p>
                   {row && text !== null && row.added !== null ? (
                     <>
-                      <p className="mt-2 font-mono text-3xl leading-none tracking-[-.04em] text-[#F2FFF5]">
+                      <p className="mt-2 font-mono text-3xl leading-none tracking-[-.02em] text-[#F2FFF5]">
                         {row.added === 0 ? "0" : <CountUp value={row.added} />}
                         <span className="ml-2 text-sm tracking-normal text-[#8FA196]">{text}</span>
                       </p>

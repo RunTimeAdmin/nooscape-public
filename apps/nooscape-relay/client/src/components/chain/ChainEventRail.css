@@ -54,7 +54,7 @@
   color: #fff;
   font-size: clamp(1.05rem, 2vw, 1.35rem);
   font-weight: 600;
-  letter-spacing: -0.025em;
+  letter-spacing: -.02em;
   line-height: 1.2;
 }
 
@@ -133,12 +133,12 @@
     transform 0.18s ease;
 }
 
-.cw-event-control:hover:not(:disabled) {
+@media (hover: hover) { .cw-event-control:hover:not(:disabled) {
   transform: translateY(-1px);
   border-color: color-mix(in srgb, var(--cw-accent, #bfff76) 68%, transparent);
   background: color-mix(in srgb, var(--cw-accent, #bfff76) 9%, transparent);
   color: #fff;
-}
+} }
 
 .cw-event-control:focus-visible,
 .cw-event-item-select:focus-visible,
@@ -315,10 +315,10 @@
   margin-top: 1rem;
 }
 
-.cw-event-entry-link:hover,
+@media (hover: hover) { .cw-event-entry-link:hover,
 .cw-event-item-link:hover {
   color: #fff;
-}
+} }
 
 .cw-event-selection-note {
   margin-top: 1.25rem;
@@ -382,10 +382,10 @@
     background 0.18s ease;
 }
 
-.cw-event-item:hover {
+@media (hover: hover) { .cw-event-item:hover {
   border-color: rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
-}
+} }
 
 .cw-event-item-selected {
   border-color: color-mix(in srgb, var(--cw-accent, #bfff76) 48%, transparent);
@@ -475,7 +475,7 @@
   font-family: "DM Mono", monospace;
   font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: -0.03em;
+  letter-spacing: -.02em;
 }
 
 .cw-event-item-link {

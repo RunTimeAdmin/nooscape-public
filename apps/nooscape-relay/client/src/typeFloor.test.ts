@@ -12,10 +12,8 @@ import { describe, expect, it } from "vitest";
  * purpose, so a gain cannot be quietly spent again later.
  */
 const BELOW_FLOOR: Record<string, number> = {
-  "index.css": 235,
-  "pages/home/DeepSpace.tsx": 6,
-  "pages/home/FieldView.tsx": 15,
-  "pages/WhatNooscapeIs.tsx": 18,
+  // The ten left are labels drawn inside the maps' fixed-size graphics (cluster names, badges, node captions), sized to their nodes.
+  "index.css": 10,
 };
 
 const FLOOR_PX = 12;

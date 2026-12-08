@@ -37,7 +37,7 @@ export function FleetCards({ wallets, status }: Props) {
                 <span className="sr-only">{card.registrant}</span>
               </p>
               <p className="mt-2 flex items-baseline gap-2">
-                <strong className="font-mono text-2xl leading-none tracking-[-.04em] text-[#F2FFF5]"><CountUp value={card.agentCount} /></strong>
+                <strong className="font-mono text-2xl leading-none tracking-[-.02em] text-[#F2FFF5]"><CountUp value={card.agentCount} /></strong>
                 <span className="text-xs text-[#A9B8AE]">{card.agentCount === 1 ? "identity" : "identities"} recorded</span>
               </p>
               <div className="fleet-track" aria-hidden="true">

@@ -13,7 +13,7 @@ const ROBOTS_RULE = "User-agent: Nooscape-Checker\nDisallow: /";
 const ROBOTS_NARROW_RULE = "User-agent: Nooscape-Checker\nDisallow: /private/";
 
 const linkClass = "text-ns-radar underline underline-offset-4 hover:text-ns-ink";
-const headingClass = "mt-12 text-xl font-medium tracking-[-.03em] text-[#F2FFF5]";
+const headingClass = "mt-12 text-xl font-medium tracking-[-.02em] text-[#F2FFF5]";
 const textClass = "mt-3 max-w-prose text-base leading-7 text-ns-ink-dim";
 const listClass = "mt-3 max-w-prose list-disc space-y-2 pl-5 text-base leading-7 text-ns-ink-dim";
 const codeClass = "mt-3 max-w-full overflow-x-auto whitespace-pre-wrap rounded-xl border border-white/[.08] bg-black/30 p-4 font-mono text-sm leading-6 text-ns-ink [overflow-wrap:anywhere]";
@@ -41,7 +41,7 @@ export default function Checker() {
 
       <article className="mx-auto max-w-3xl px-5 pb-16 pt-6">
         <p className="eyebrow">For the people who run the sites it asks</p>
-        <h1 className="mt-2 text-3xl font-medium tracking-[-.04em] text-[#F2FFF5] sm:text-4xl">Nooscape-Checker</h1>
+        <h1 className="mt-2 text-3xl font-medium tracking-[-.02em] text-[#F2FFF5] sm:text-4xl">Nooscape-Checker</h1>
         <p className={textClass}>
           If you found this name in your server logs: it is the user agent of Nooscape (nooscape.si), an open observatory of AI agents, read from on-chain registries and published agent cards. This page says what the checker asks for, how it behaves and how to make it stop.
         </p>

@@ -435,6 +435,13 @@
       "when": 1795200004352,
       "tag": "0061_celo_scheduled_flip",
       "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "5",
+      "when": 1795654800000,
+      "tag": "0062_robinhood_ratings_scheduled_flip",
+      "breakpoints": true
     }
   ]
 }

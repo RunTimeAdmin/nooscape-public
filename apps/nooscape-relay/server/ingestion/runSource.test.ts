@@ -86,6 +86,9 @@ describe("where a source goes", () => {
     expect(mocks.metaplex).toHaveBeenCalledWith(source("solana_registry"), "scheduled", "activity");
     await runSource(source("erc8004"), "scheduled");
     expect(mocks.robinhood).toHaveBeenCalledWith(source("erc8004"), "scheduled", "activity");
+    // The ratings walk since migration 0062: the scheduled worker runs only its forward fill, and the adapter checks the policy.
+    await runSource(source("erc8004_reputation"), "scheduled");
+    expect(mocks.reputation).toHaveBeenCalledWith(source("erc8004_reputation"), "scheduled", "activity");
   });
 
   it("passes an operator's mode on to the adapters that have modes, as each understands it", async () => {
@@ -122,10 +125,8 @@ describe("what is refused before any adapter runs", () => {
     expect(mocks.metaplex).not.toHaveBeenCalled();
   });
 
-  it("never lets the scheduled worker run the two operator-paced adapters, and lets an operator run them", async () => {
-    await expect(runSource(source("erc8004_reputation"), "scheduled")).rejects.toEqual(new ManualOnlySourceError("Robinhood ERC-8004 reputation sources are manual-only and cannot run in the scheduled worker."));
+  it("never lets the scheduled worker run the operator-paced USDG adapter, and lets an operator run it", async () => {
     await expect(runSource(source("usdg_settlement"), "scheduled")).rejects.toEqual(new ManualOnlySourceError("USDG settlement sources are manual-only and cannot run in the scheduled worker."));
-    expect(mocks.reputation).not.toHaveBeenCalled();
     expect(mocks.usdg).not.toHaveBeenCalled();
     await runSource(source("usdg_settlement"), "manual", "observe");
     expect(mocks.usdg).toHaveBeenCalledWith(source("usdg_settlement"), "manual");

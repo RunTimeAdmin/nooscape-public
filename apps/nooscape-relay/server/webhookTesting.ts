@@ -54,7 +54,10 @@ export function memoryWebhookStore(keys: Record<string, MemoryKey> = {}, clock: 
     },
     liveWatches: async () =>
       Array.from(watches.values())
-        .filter(watch => liveWebhook(watch.keyId))
+        .filter(watch => {
+          const hook = webhooks.get(watch.keyId);
+          return Boolean(hook && hook.url !== "" && live(watch.keyId));
+        })
         .sort((a, b) => a.keyId.localeCompare(b.keyId) || a.entryId.localeCompare(b.entryId))
         .map((watch): LiveWatch => ({ keyId: watch.keyId, entryId: watch.entryId, visible: watch.visible, createdAt: watch.createdAt })),
 

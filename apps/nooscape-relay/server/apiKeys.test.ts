@@ -300,8 +300,8 @@ describe("what the key module may touch", () => {
   });
 
   it("never throws an error whose text could carry a key or a parameter: the key errors have fixed words", () => {
-    const error = new ApiKeyError("TOO_MANY_KEYS");
-    expect(error.message).toBe("That email already has the most live keys it may hold. Revoke one first.");
+    const error = new ApiKeyError("TOO_MANY_SIGNUPS");
+    expect(error.message).toBe("No key was made. One address may make three keys a day, and one email may hold three live keys. Try again tomorrow, or revoke a key first.");
     expect(error.name).toBe("ApiKeyError");
   });
 });
