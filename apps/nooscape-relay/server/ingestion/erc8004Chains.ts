@@ -92,6 +92,8 @@ export type Erc8004Chain = {
   maxWindowLogs: number;
   /** About an hour of blocks, for the hand-out rule (a transfer from the minting wallet inside the mint hour). */
   handoutBlockWindow: number;
+  /** Set when the chain changed its block time: a token minted at or after `fromMintBlock` has this many blocks in its hour instead. */
+  handoutWindowChange?: { fromMintBlock: number; blockWindow: number };
   sourceKey: string;
   /** The provider host the pass may talk to and what the source row records. The keyed endpoint itself lives only in the environment. */
   provider: Erc8004Provider;
@@ -302,6 +304,8 @@ export const ETHEREUM_CHAIN: PinnedErc8004Chain = {
  *    host's (5,603 registrations from 5,603 owners in those 311 blocks). The run failed with "response exceeds the response limit"
  *    because the pass could not split a window of the width it plans. It now splits a refused window down to 10 blocks and applies
  *    each half on its own, so both caps hold per read; the windows after the burst held 32,014, 22,828, 14,303 and 6,088 events.
+ *  - 25 November 2026, read from a public node: 0.2 s per block since block 53,556,155 (2026-11-05 18:00:06 UTC), so the hour of a token
+ *    minted from that block on is 18,000 blocks. Tokens minted before it keep 1,800.
  */
 export const BASE_CHAIN: PinnedErc8004Chain = {
   protocol: "erc8004_base",
@@ -316,6 +320,7 @@ export const BASE_CHAIN: PinnedErc8004Chain = {
   /** 3.8 times the densest 1,000-block window measured on 20 October (10,404 events). Above this one read is a provider fault and fails the run; at 680 bytes an event the response cap below is reached first, and a read that reaches it is split. */
   maxWindowLogs: 40_000,
   handoutBlockWindow: 1_800,
+  handoutWindowChange: { fromMintBlock: 53_556_155, blockWindow: 18_000 },
   sourceKey: "base-erc8004-identity-registry",
   provider: { kind: "pinned", rootUrl: "https://base-mainnet.g.alchemy.com", allowedHostname: "base-mainnet.g.alchemy.com" },
   rpcEnvVar: "BASE_RPC_URL",
@@ -693,6 +698,8 @@ export function validateErc8004Chains(chains: readonly Erc8004Chain[]): string[]
     if (!Number.isSafeInteger(chain.maxLogRange) || chain.maxLogRange < 1_000) problems.push(`${who}: the log range must be at least 1,000 blocks`);
     if (!Number.isSafeInteger(chain.maxWindowLogs) || chain.maxWindowLogs < 1) problems.push(`${who}: the window log bound must be a positive integer`);
     if (!Number.isSafeInteger(chain.handoutBlockWindow) || chain.handoutBlockWindow < 1) problems.push(`${who}: the hand-out block window must be a positive integer`);
+    const change = chain.handoutWindowChange;
+    if (change && ![change.fromMintBlock, change.blockWindow].every(value => Number.isSafeInteger(value) && value >= 1)) problems.push(`${who}: the changed hand-out window must be positive integers`);
     if (!SOURCE_KEY.test(chain.sourceKey)) problems.push(`${who}: the source key must be lowercase words joined by hyphens`);
     if (!PREFIX.test(chain.cursorPrefix)) problems.push(`${who}: the cursor prefix must be 2 to 12 lowercase letters`);
     if (!/^[A-Z][A-Za-z]{1,11}$/.test(chain.errorPrefix)) problems.push(`${who}: the error prefix must be a capitalised word`);

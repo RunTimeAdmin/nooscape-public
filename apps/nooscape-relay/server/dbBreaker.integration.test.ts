@@ -73,8 +73,13 @@ async function countingProxy() {
 
 const quietLog = { error: () => {}, warn: () => {} };
 
+/**
+ * The test server is MySQL 8, where a new account's first login sends its password encrypted with the server's RSA key
+ * (caching_sha2_password). Since 3.26 mysql2 fetches that key over a connection without TLS only when asked, so the pools
+ * for these throwaway accounts ask. The stack's MariaDB signs accounts in with mysql_native_password, which needs no key.
+ */
 function guardedPool(uri: string, connectionLimit: number, breaker: ConnectionBreaker | null) {
-  const pool = createPool({ uri, connectionLimit, maxIdle: connectionLimit, enableKeepAlive: true, keepAliveInitialDelay: 10_000, ...(breaker ? { stream: breakerStream(breaker) } : {}) });
+  const pool = createPool({ uri, connectionLimit, maxIdle: connectionLimit, enableKeepAlive: true, keepAliveInitialDelay: 10_000, allowPublicKeyRetrieval: true, ...(breaker ? { stream: breakerStream(breaker) } : {}) });
   if (breaker) guardPool(pool, breaker, { acquireTimeoutMs: 60_000 });
   return pool;
 }

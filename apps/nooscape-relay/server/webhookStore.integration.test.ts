@@ -6,6 +6,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as schema from "../drizzle/schema";
 import { API_CHAINS } from "./apiChains";
+import { RATING_EVENTS_AFTER_BLOCK } from "./webhookEvents";
 
 /**
  * Watchlists and webhooks against a real database (docs/data-access-2026-10-19.md, stage D5): the four tables are a manual migration, so the
@@ -26,6 +27,8 @@ const dbReachable = await (async () => {
   }
 })();
 
+/** The block of a rating that is an event: after the history the walk caught up on. */
+const RATED_AT = RATING_EVENTS_AFTER_BLOCK + 1;
 const WALLET = "0x14791697260e4c9a71f18484c9f997b308e59325";
 const OTHER = "0x19e7e376e7c213b7e7e7e46cc70a5dd086daff2a";
 const RH_KEY = (id: number) => `eip155:4663:${API_CHAINS.robinhood.registry}:${id}`;
@@ -188,7 +191,7 @@ describe.skipIf(!dbReachable)("webhooks against a real database", { timeout: 120
     expect(back).toMatchObject({ url: "https://hooks.example.com/d2", secretVersion: 2, failures: 0, disabledAt: null });
   });
 
-  it("counts a watch as live only for a Builder or Pro key that has not ended and has a webhook that is not off", async () => {
+  it("counts a watch as live only for a Builder or Pro key that has not ended and has a webhook with an address, on or off", async () => {
     await store.setWebhook("key-p", "https://hooks.example.com/p");
     await store.setWebhook("key-f", "https://hooks.example.com/f");
     await store.setWebhook("key-r", "https://hooks.example.com/r");
@@ -199,9 +202,12 @@ describe.skipIf(!dbReachable)("webhooks against a real database", { timeout: 120
     const live = await store.liveWatches();
     expect(live.map(watch => `${watch.keyId}:${watch.entryId}`).sort()).toEqual(["key-b:e1", "key-b:e2", "key-b:e3", "key-p:e1"]);
     expect(live.find(watch => watch.keyId === "key-b" && watch.entryId === "e1")).toMatchObject({ visible: false, createdAt: expect.any(Date) });
+    // A webhook that is off still has its watches read, so what happens meanwhile waits for it; a removed one (no address) does not.
     await raw("UPDATE api_webhooks SET disabledAt = NOW() WHERE keyId = 'key-p'");
+    expect((await store.liveWatches()).some(watch => watch.keyId === "key-p")).toBe(true);
+    await raw("UPDATE api_webhooks SET url = '' WHERE keyId = 'key-p'");
     expect((await store.liveWatches()).some(watch => watch.keyId === "key-p")).toBe(false);
-    await raw("UPDATE api_webhooks SET disabledAt = NULL WHERE keyId = 'key-p'");
+    await raw("UPDATE api_webhooks SET disabledAt = NULL, url = 'https://hooks.example.com/p' WHERE keyId = 'key-p'");
   });
 
   describe("deliveries", () => {
@@ -310,11 +316,14 @@ describe.skipIf(!dbReachable)("webhooks against a real database", { timeout: 120
         { id: "sa-xfer", sourceId: "src-sol", transactionSignature: "sigXFER", slot: 2, externalKey: SOL_ASSET, kind: "transfer", fromOwner: WALLET, toOwner: OTHER },
         { id: "sa-prof", sourceId: "src-sol", transactionSignature: "sigPROF", slot: 3, externalKey: SOL_ASSET, kind: "profile_update", fromOwner: null, toOwner: null },
       ]);
-      const rating = (id: string, sourceId: string, kind: "new_feedback" | "feedback_revoked" | "response_appended", agentId: number, hash: string) => ({ id, sourceId, transactionHash: hash, logIndex: 0, kind, blockNumber: 500, agentId, clientAddress: OTHER, feedbackIndex: 1 });
+      const rating = (id: string, sourceId: string, kind: "new_feedback" | "feedback_revoked" | "response_appended", agentId: number, hash: string) => ({ id, sourceId, transactionHash: hash, logIndex: 0, kind, blockNumber: RATED_AT, agentId, clientAddress: OTHER, feedbackIndex: 1 });
       await writer.insert(schema.agentReputationEvents).values([
         rating("rep-new", "src-rep", "new_feedback", 42, "0xnew"),
         rating("rep-rev", "src-rep", "feedback_revoked", 42, "0xrev"),
         rating("rep-resp", "src-rep", "response_appended", 42, "0xresp"),
+        // Recorded now, but the chain had them before the walk was caught up: history.
+        { ...rating("rep-history", "src-rep", "new_feedback", 42, "0xhistory"), blockNumber: RATING_EVENTS_AFTER_BLOCK, feedbackIndex: 2 },
+        { ...rating("rep-history-rev", "src-rep", "feedback_revoked", 42, "0xhistoryrev"), blockNumber: 90_000_000, feedbackIndex: 3 },
         rating("rep-other-agent", "src-rep", "new_feedback", 43, "0xother43"),
         rating("rep-other-source", "src-paused", "new_feedback", 42, "0xothersource"),
         { ...rating("rep-bnb", "src-bnb", "new_feedback", 9, "0xbnb") },
@@ -401,33 +410,41 @@ describe.skipIf(!dbReachable)("webhooks against a real database", { timeout: 120
       });
     });
 
-    it("judges a hand-out on Base by its 1,800 blocks and on Ethereum by its 299, not by Robinhood Chain's 36,000", async () => {
+    it("judges a hand-out on Base by its 1,800 blocks (18,000 for a token minted since its blocks got shorter) and on Ethereum by its 299, not by Robinhood Chain's 36,000", async () => {
       await entry("base-21", "src-base", "erc8004_base", BASE_KEY(21));
       await entry("eth-22", "src-eth", "erc8004_eth", ETH_KEY(22));
       const baseRows = { sourceId: "src-base", externalKey: BASE_KEY(21) };
       const ethRows = { sourceId: "src-eth", externalKey: ETH_KEY(22) };
+      await entry("base-24", "src-base", "erc8004_base", BASE_KEY(24));
+      const newRows = { sourceId: "src-base", externalKey: BASE_KEY(24) };
       await writer.insert(schema.agentDirectoryChainActivity).values([
         { id: "base-mint", ...baseRows, transactionHash: "0xbasemint", logIndex: 0, kind: "mint", blockNumber: 10_000, fromAddress: null, toAddress: WALLET, createdAt: new Date(t0.getTime() - 3 * HOUR) },
         { id: "base-near", ...baseRows, transactionHash: "0xbasenear", logIndex: 0, kind: "secondary", blockNumber: 11_500, fromAddress: WALLET, toAddress: OTHER },
         { id: "base-far", ...baseRows, transactionHash: "0xbasefar", logIndex: 0, kind: "secondary", blockNumber: 12_000, fromAddress: WALLET, toAddress: OTHER },
+        { id: "base-new-mint", ...newRows, transactionHash: "0xbasenewmint", logIndex: 0, kind: "mint", blockNumber: 53_556_155, fromAddress: null, toAddress: WALLET, createdAt: new Date(t0.getTime() - 3 * HOUR) },
+        { id: "base-new-near", ...newRows, transactionHash: "0xbasenewnear", logIndex: 0, kind: "secondary", blockNumber: 53_574_155, fromAddress: WALLET, toAddress: OTHER },
+        { id: "base-new-far", ...newRows, transactionHash: "0xbasenewfar", logIndex: 0, kind: "secondary", blockNumber: 53_574_156, fromAddress: WALLET, toAddress: OTHER },
         { id: "eth-mint", ...ethRows, transactionHash: "0xethmint", logIndex: 0, kind: "mint", blockNumber: 10_000, fromAddress: null, toAddress: WALLET, createdAt: new Date(t0.getTime() - 3 * HOUR) },
         { id: "eth-near", ...ethRows, transactionHash: "0xethnear", logIndex: 0, kind: "secondary", blockNumber: 10_250, fromAddress: WALLET, toAddress: OTHER },
         { id: "eth-far", ...ethRows, transactionHash: "0xethfar", logIndex: 0, kind: "secondary", blockNumber: 10_400, fromAddress: WALLET, toAddress: OTHER },
       ]);
-      const entries = await source.entries(["base-21", "eth-22"]);
+      const entries = await source.entries(["base-21", "base-24", "eth-22"]);
       const found = await source.transfers(new Date(t0.getTime() - 5 * 60_000), entries);
-      const handout = Object.fromEntries(found.rows.filter(item => /^own:(base|eth)-(near|far)/.test(item.ref)).map(item => [item.ref, item.isHandout]));
+      const handout = Object.fromEntries(found.rows.filter(item => /^own:(base|base-new|eth)-(near|far)/.test(item.ref)).map(item => [item.ref, item.isHandout]));
       expect(handout).toEqual({
         // Base: 1,500 blocks after the mint is inside 1,800, and 2,000 is not.
         "own:base-near": true,
         "own:base-far": false,
+        // Base at 0.2 s a block: the 18,000th block after the mint is inside, the next is not.
+        "own:base-new-near": true,
+        "own:base-new-far": false,
         // Ethereum: 250 blocks after the mint is inside 299, and 400 is not.
         "own:eth-near": true,
         "own:eth-far": false,
       });
     });
 
-    it("reads Robinhood ratings added or taken back, never a response, another agent's, another registry's or a BNB one", async () => {
+    it("reads Robinhood ratings added or taken back, never a response, another agent's, another registry's, a BNB one or one from before the walk was caught up", async () => {
       const entries = await source.entries(["rh-42", "bnb-9"]);
       const found = await source.ratings(new Date(t0.getTime() - 5 * 60_000), entries);
       expect(found.full).toBe(false);
@@ -565,7 +582,7 @@ describe.skipIf(!dbReachable)("webhooks against a real database", { timeout: 120
         move("pg-tie-a", 953, at(1)),
         move("pg-tie-c", 953, at(1)),
       ]);
-      const rate = (id: string, agentId: number, n: number) => ({ id, sourceId: "src-rep", transactionHash: `0x${id}`, logIndex: 0, kind: "new_feedback" as const, blockNumber: 500, agentId, clientAddress: OTHER, feedbackIndex: n, createdAt: at(n) });
+      const rate = (id: string, agentId: number, n: number) => ({ id, sourceId: "src-rep", transactionHash: `0x${id}`, logIndex: 0, kind: "new_feedback" as const, blockNumber: RATED_AT, agentId, clientAddress: OTHER, feedbackIndex: n, createdAt: at(n) });
       await writer.insert(schema.agentReputationEvents).values([...[1, 2, 3, 4, 5].map(n => rate(`pg-r${n}`, 950, n)), ...[1, 2, 3].map(n => rate(`pg-s${n}`, 952, n))]);
     });
 
@@ -701,7 +718,7 @@ describe.skipIf(!dbReachable)("webhooks against a real database", { timeout: 120
 
     it("finds the listing of a rating by its token id: the ledger carries the reputation registry's source and the entry the identity registry's", async () => {
       await entry("rep-1", "src-rh", "erc8004", RH_KEY(970));
-      await writer.insert(schema.agentReputationEvents).values({ id: "rep-r1", sourceId: "src-rep", transactionHash: "0xrep-r1", logIndex: 0, kind: "new_feedback", blockNumber: 500, agentId: 970, clientAddress: OTHER, feedbackIndex: 1, createdAt: at(1) });
+      await writer.insert(schema.agentReputationEvents).values({ id: "rep-r1", sourceId: "src-rep", transactionHash: "0xrep-r1", logIndex: 0, kind: "new_feedback", blockNumber: RATED_AT, agentId: 970, clientAddress: OTHER, feedbackIndex: 1, createdAt: at(1) });
       const entries = await source.entries(["rep-1"]);
       const found = await source.ratings(SINCE, entries);
       expect(found.rows.map(row => [row.ref, row.entryId, row.kind])).toEqual([["fb:rep-r1", "rep-1", "added"]]);

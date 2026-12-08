@@ -124,12 +124,12 @@ describe("runRateLimitedIngestionTick", () => {
   });
 
   it("keeps manual-only protocols out of the scheduled worker without stopping the tick", async () => {
-    const reputation = scheduledSource("src-rating", "erc8004_reputation");
+    const usdg = scheduledSource("src-usdg", "usdg_settlement");
     const healthy = scheduledSource("src-ok", "solana_registry");
-    mocks.claimDueIngestionSources.mockResolvedValueOnce({ config: {}, sources: [reputation, healthy], reason: "due" });
+    mocks.claimDueIngestionSources.mockResolvedValueOnce({ config: {}, sources: [usdg, healthy], reason: "due" });
     const result = await runRateLimitedIngestionTick();
     expect(result.state).toBe("failed");
-    expect(result.failedSourceIds).toEqual(["src-rating"]);
+    expect(result.failedSourceIds).toEqual(["src-usdg"]);
     expect(result.completedSourceIds).toEqual(["src-ok"]);
     // The Metaplex chain dispatch keeps its reviewed unattended mode.
     expect(mocks.runApprovedMetaplexRegistrySource).toHaveBeenCalledWith(healthy, "scheduled", "activity");

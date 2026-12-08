@@ -30,7 +30,11 @@ export type DeliveryRow = {
 };
 export type NewDelivery = Pick<DeliveryRow, "id" | "keyId" | "eventRef" | "kind" | "entryId" | "body">;
 export type WatchRow = { entryId: string; visible: boolean; createdAt: Date };
-/** A watch that is live: its key is not ended and is a Builder or Pro key, and has a webhook that is not turned off. */
+/**
+ * A watch that is live: its key is not ended and is a Builder or Pro key, and has a webhook with an address. A webhook that was turned off
+ * still counts: what happens while it is off is written and waits (`due` passes it over), and is sent once the webhook is set again. A
+ * removed webhook (no address) does not count, and what waited longer than deliveries are kept is given up by `purge`.
+ */
 export type LiveWatch = { keyId: string; entryId: string; visible: boolean; createdAt: Date };
 
 export type WebhookStore = {
@@ -134,7 +138,7 @@ export const dbWebhookStore: WebhookStore = {
     return db
       .select({ keyId: apiWatches.keyId, entryId: apiWatches.entryId, visible: apiWatches.visible, createdAt: apiWatches.createdAt })
       .from(apiWatches)
-      .innerJoin(apiWebhooks, and(eq(apiWebhooks.keyId, apiWatches.keyId), isNull(apiWebhooks.disabledAt)))
+      .innerJoin(apiWebhooks, and(eq(apiWebhooks.keyId, apiWatches.keyId), ne(apiWebhooks.url, "")))
       .innerJoin(apiKeys, and(eq(apiKeys.id, apiWatches.keyId), isNull(apiKeys.revokedAt), inArray(apiKeys.tier, ["builder", "pro"])))
       .orderBy(asc(apiWatches.keyId), asc(apiWatches.entryId))
       .limit(LIVE_WATCH_LIMIT);

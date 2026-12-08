@@ -2,6 +2,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { agentDirectoryChainActivity, agentDirectoryChainLinks, agentDirectoryEntries, agentDirectoryUsdgSettlements, agentRegistrationResolutions, agentReputationEvents, agentSolanaActivity, IngestionSource } from "../../drizzle/schema";
+import type { HandoutHour } from "../ingestion/evmIdentityChains";
 import { ROBINHOOD_HANDOUT_BLOCK_WINDOW } from "../ingestion/robinhood";
 import { type DirectoryChainActivityEvent, type DirectoryEntryDraft, type Erc8004ReputationEvent, type SolanaChainActivityEvent, type UsdgSettlementEvent } from "../ingestion/types";
 import { invalidateDirectoryReadsSoftly } from "../readCache";
@@ -355,6 +356,8 @@ async function applyAgentDirectoryActivityWindowImpl(input: {
    * rollup stores the classification on the entry.
    */
   handoutBlockWindow?: number;
+  /** The hour of tokens minted from a block on, for a chain that changed its block time. */
+  handoutWindowChange?: HandoutHour["handoutWindowChange"];
   /**
    * Recompute the rollups only for the entries this window touched. The default
    * rebuilds the whole source's rollups, which is right for a few thousand
@@ -390,6 +393,7 @@ async function applyAgentDirectoryActivityWindowImpl(input: {
   }
   await recomputeAgentDirectoryActivityRollups(input.source.id, {
     handoutBlockWindow: input.handoutBlockWindow ?? ROBINHOOD_HANDOUT_BLOCK_WINDOW,
+    handoutWindowChange: input.handoutWindowChange,
     externalKeys: input.incrementalRollup ? Array.from(new Set(input.activity.map(event => event.externalKey))) : undefined,
     table: input.rollupTarget === "registry" ? "agent_directory_registry_rows" : "agent_directory_entries",
   });
@@ -546,9 +550,14 @@ async function recomputeReputationPairOrdinals(sourceId: string) {
  */
 async function recomputeAgentDirectoryActivityRollups(
   sourceId: string,
-  options: { handoutBlockWindow: number; externalKeys?: string[]; table?: "agent_directory_entries" | "agent_directory_registry_rows" }
+  options: HandoutHour & { externalKeys?: string[]; table?: "agent_directory_entries" | "agent_directory_registry_rows" }
 ) {
   const db = requireDb(await getDb());
+  // The same choice as handoutWindowAt: the hour goes by the block of the mint.
+  const change = options.handoutWindowChange;
+  const handoutWindow = change
+    ? sql`CASE WHEN perKey.mintBlock >= ${change.fromMintBlock} THEN ${change.blockWindow} ELSE ${options.handoutBlockWindow} END`
+    : sql`${options.handoutBlockWindow}`;
   // With explicit keys the recompute is limited to those entries, in chunks
   // that keep each statement's IN list small; without them it covers the
   // whole source exactly as it always has.
@@ -575,7 +584,7 @@ async function recomputeAgentDirectoryActivityRollups(
               WHEN ev.kind = 'secondary'
                 AND perKey.mintBlock IS NOT NULL
                 AND perKey.mintTo IS NOT NULL
-                AND ev.blockNumber <= perKey.mintBlock + ${options.handoutBlockWindow}
+                AND ev.blockNumber <= perKey.mintBlock + ${handoutWindow}
                 AND ev.fromAddress = perKey.mintTo
               THEN 1
               ELSE 0

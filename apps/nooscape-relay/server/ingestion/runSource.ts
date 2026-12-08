@@ -77,10 +77,10 @@ const RUNNERS = {
   // Robinhood Chain's identity registry: the forward, reorg-checked activity walk is its unattended-safe mode; an operator also has the
   // observe, backfill and registrants walks, and the adapter refuses a mode the saved position cannot honor.
   erc8004: { run: (source: IngestionSource, trigger: RunTrigger, mode: RunMode) => runApprovedRobinhoodRegistrySource(source, trigger, mode) },
-  // The ratings walk stays operator-paced until it earns a scheduled flip: the backward leg is a human-paced throttle defense, and the
-  // node blocks unattended rapid ticks. It has only the backward backfill window and the forward ratings fill.
+  // The ratings walk has only the backward backfill window and the forward ratings fill. The backward leg is operator-paced (a human-paced
+  // throttle defense); the forward fill earned its scheduled flip by migration 0062 after an attended run. A scheduled run is always the
+  // forward fill, and the adapter refuses it unless the source holds the scheduled policy and a forward cursor.
   erc8004_reputation: {
-    manualOnly: "Robinhood ERC-8004 reputation sources are manual-only and cannot run in the scheduled worker.",
     run: (source: IngestionSource, trigger: RunTrigger, mode: RunMode) => runApprovedRobinhoodReputationSource(source, trigger, mode === "activity" ? "activity" : "backfill"),
   },
   usdg_settlement: {

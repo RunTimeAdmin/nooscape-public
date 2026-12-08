@@ -18,6 +18,7 @@ export const FRESHNESS_HOURS: Readonly<Record<string, number>> = {
   erc8004_monad: 36,
   erc8004_gnosis: 36,
   erc8004_celo: 36,
+  erc8004_reputation: 6,
 };
 
 export type SourceReading = {

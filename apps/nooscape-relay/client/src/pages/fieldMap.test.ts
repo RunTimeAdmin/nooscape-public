@@ -43,12 +43,14 @@ describe("the names beside the agents", () => {
 
   it("show the capability only for the selected agent and one pointed at or in focus, and keep it in the page for a screen reader", () => {
     expect(rule(".agent-label em")).toContain("clip-path: inset(50%);");
-    expect(css).toContain(".agent-node-active .agent-label em, .agent-node:hover .agent-label em, .agent-node:focus-visible .agent-label em { position: static;");
+    expect(css).toContain(".agent-node-active .agent-label em, .agent-node:focus-visible .agent-label em { position: static;");
+    expect(css).toContain("@media (hover: hover) { .agent-node:hover .agent-label em { position: static;");
   });
 
   it("are left out, not removed, where there is no room: not drawn until the node is pointed at or in focus", () => {
     expect(rule(".agent-label-quiet")).toContain("opacity: 0;");
-    expect(css).toContain(".agent-node:hover .agent-label-quiet, .agent-node:focus-visible .agent-label-quiet, .agent-node-active .agent-label-quiet { opacity: 1; }");
+    expect(css).toContain(".agent-node:focus-visible .agent-label-quiet, .agent-node-active .agent-label-quiet { opacity: 1; }");
+    expect(css).toContain("@media (hover: hover) { .agent-node:hover .agent-label-quiet { opacity: 1; } }");
     expect(field).toContain('<span className={cn("agent-label", label?.side === "left" && "agent-label-left", !label && "agent-label-quiet")} style={label ? { maxWidth: label.width } : undefined}>');
     expect(field).toContain("label={labelPlan.get(agent.id) ?? null}");
   });

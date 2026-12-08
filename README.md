@@ -36,7 +36,7 @@ It states facts and never a verdict.
 - **Payment changes nothing.** A key, a payment or a claim never changes a record, a tier or an evidence level.
 - **Every answer says when it was read and where from.**
 
-On 22 November 2026 the atlas listed 67,537 agents from the chain registries (Robinhood Chain 26,302, Solana 18,366, Base 9,304, BNB Chain 7,034, Ethereum 5,227, Arc 588, Celo 526, Monad 148, Gnosis 42), out of many more registrations recorded, and 302 records were reviewed with signed evidence kept. The live figures are on the [home page](https://nooscape.si) and in the [API](https://nooscape.si/api/v1).
+On 8 December 2026 the atlas listed 68,624 agents from the chain registries (Robinhood Chain 26,899, Solana 18,429, Base 9,449, BNB Chain 7,110, Ethereum 5,250, Celo 690, Arc 601, Monad 149, Gnosis 47), out of many more registrations recorded, and 302 records were reviewed with signed evidence kept. The live figures are on the [home page](https://nooscape.si) and in the [API](https://nooscape.si/api/v1).
 
 ## See it
 
@@ -193,4 +193,4 @@ The code is released under the [MIT License](LICENSE). The facts and records Noo
 
 ## About this repository
 
-This is the public home of Nooscape's source, started from a snapshot taken on 21 October 2026 and refreshed from the private repository's main on 22 November 2026. Earlier history lives in a private archive, so the pull request and commit numbers that the docs and code comments mention (for example "PR 174") refer to that archive, and a few records are withheld from this tree and replaced with a short note.
+This is the public home of Nooscape's source, started from a snapshot taken on 21 October 2026 and refreshed from the private repository's main on 8 December 2026. Earlier history lives in a private archive, so the pull request and commit numbers that the docs and code comments mention (for example "PR 174") refer to that archive, and a few records are withheld from this tree and replaced with a short note.

@@ -165,7 +165,7 @@ describe.each(CASES)("the %s pass on its recording", (_name, chain, fixtures) =>
     await runApprovedErc8004ChainSource(chain, sourceFor(chain, cursor(start)), "manual", "activity", { rpc: fakeNode(chain, fixtures, finalized).rpc, budget: WALK_ALL });
     expect(state.refreshAgentRegistryListing.mock.calls.at(-1)![1]).toEqual({ classify: true, publish: true, rules });
     expect(state.applyAgentRegistryUriUpdates).toHaveBeenCalledWith(expect.objectContaining({ rules }));
-    expect(state.applyAgentDirectoryActivityWindow).toHaveBeenCalledWith(expect.objectContaining({ handoutBlockWindow: chain.handoutBlockWindow, incrementalRollup: true, rollupTarget: "registry" }));
+    expect(state.applyAgentDirectoryActivityWindow).toHaveBeenCalledWith(expect.objectContaining({ handoutBlockWindow: chain.handoutBlockWindow, handoutWindowChange: chain.handoutWindowChange, incrementalRollup: true, rollupTarget: "registry" }));
   });
 
   it("is quiet once caught up: nothing written, the cursor where it was, and a publish of whatever was classified", async () => {

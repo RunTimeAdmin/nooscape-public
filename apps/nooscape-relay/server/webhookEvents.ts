@@ -37,6 +37,12 @@ export type EventSource = {
   ratings: (since: Date, entries: WatchedEntry[]) => Promise<Found<RatingFact>>;
 };
 
+/**
+ * Robinhood ratings up to this block are history, never events. The ratings walk stood still from 11 October 2026 and the chain's head was
+ * here on 25 November, when it was found; the rows it catches up on are recorded now, so without this a rating weeks old would be sent as new.
+ */
+export const RATING_EVENTS_AFTER_BLOCK = 123_098_382;
+
 /** Most rows one read returns for one chunk of listings: a page. */
 export const READ_LIMIT = 5_000;
 const CHUNK = 200;
@@ -146,7 +152,7 @@ export function createDbEventSource(limit: number = READ_LIMIT): EventSource {
             blockNumber: Number(row.blockNumber),
             transactionRef: row.transactionHash,
             // The mint hour is the chain's own number of blocks, from the table every block-measured rule reads.
-            isHandout: isHandoutEvent("secondary", Number(row.blockNumber), row.fromAddress, anchors.get(`${row.sourceId}\n${row.externalKey}`), evmIdentityChain(entry.protocol)?.handoutBlockWindow),
+            isHandout: isHandoutEvent("secondary", Number(row.blockNumber), row.fromAddress, anchors.get(`${row.sourceId}\n${row.externalKey}`), evmIdentityChain(entry.protocol) ?? undefined),
             createdAt: row.createdAt,
           });
         }
@@ -204,7 +210,7 @@ export function createDbEventSource(limit: number = READ_LIMIT): EventSource {
             createdAt: agentReputationEvents.createdAt,
           })
           .from(agentReputationEvents)
-          .where(and(eq(agentReputationEvents.sourceId, reputation.id), inArray(agentReputationEvents.agentId, part.map(tokenIdOf)), inArray(agentReputationEvents.kind, ["new_feedback", "feedback_revoked"]), gte(agentReputationEvents.createdAt, since)))
+          .where(and(eq(agentReputationEvents.sourceId, reputation.id), inArray(agentReputationEvents.agentId, part.map(tokenIdOf)), inArray(agentReputationEvents.kind, ["new_feedback", "feedback_revoked"]), gt(agentReputationEvents.blockNumber, RATING_EVENTS_AFTER_BLOCK), gte(agentReputationEvents.createdAt, since)))
           .orderBy(asc(agentReputationEvents.createdAt), asc(agentReputationEvents.id))
           .limit(size), limit, row => row.createdAt.getTime());
         const rows = page.rows;

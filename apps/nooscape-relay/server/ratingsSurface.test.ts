@@ -3,6 +3,8 @@ import {
   computeRatingsSummary,
   formatRatingValue,
   parseReputationExternalKey,
+  ratingsWalkCurrent,
+  RATINGS_BEHIND_BLOCKS,
   type RatingsEventInput,
 } from "./ratingsSurface";
 
@@ -23,6 +25,24 @@ function ratingEvent(overrides: Partial<RatingsEventInput> = {}): RatingsEventIn
     ...overrides,
   };
 }
+
+describe("ratingsWalkCurrent", () => {
+  const fw = (block: number) => `fw:${block}#0x${"ab".repeat(32)}`;
+
+  it("is current only for a forward walk no more than one run behind the identity walk", () => {
+    expect(ratingsWalkCurrent(fw(123_000_000), [fw(123_083_513)])).toBe(true);
+    expect(ratingsWalkCurrent(fw(10_000_000), [fw(10_000_000 + RATINGS_BEHIND_BLOCKS)])).toBe(true);
+    expect(ratingsWalkCurrent(fw(10_000_000), [fw(10_000_001 + RATINGS_BEHIND_BLOCKS)])).toBe(false);
+    // Ahead of the identity walk is not behind, and the furthest identity walk is the one compared with.
+    expect(ratingsWalkCurrent(fw(124_000_000), [fw(123_000_000)])).toBe(true);
+    expect(ratingsWalkCurrent(fw(10_000_000), [null, fw(10_000_000), fw(90_000_000)])).toBe(false);
+  });
+
+  it("is not current before the first forward run, or with no identity position to compare with", () => {
+    for (const cursor of [null, "", "rb:done", "rb:38854662", "ac:done"]) expect(ratingsWalkCurrent(cursor, [fw(1_000)]), String(cursor)).toBe(false);
+    for (const identities of [[], [null], ["ac:done"], ["rb:done"]]) expect(ratingsWalkCurrent(fw(1_000), identities)).toBe(false);
+  });
+});
 
 describe("parseReputationExternalKey", () => {
   it("extracts the agent id from a Robinhood identity entry's external key", () => {

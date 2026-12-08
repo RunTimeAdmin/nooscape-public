@@ -2,14 +2,14 @@
 import { and, asc, desc, eq, gte, inArray, isNotNull, lte, max, notInArray, sql } from "drizzle-orm";
 import { agentDirectoryChainActivity, chainReputationCounts, agentDirectoryChainLinks, agentDirectoryListingPins, agentDirectoryEntries, agentReputationEvents, agentSolanaActivity, bscEntryEvidence, evidenceEvents, ingestionSources, sourceObservationRuns, sourceObservations, sourceProjectionDecisions } from "../../drizzle/schema";
 import { isMissingTable, noteSectionFailure } from "../driverErrors";
-import { evmIdentityChain } from "../ingestion/evmIdentityChains";
+import { evmIdentityChain, handoutWindowAt } from "../ingestion/evmIdentityChains";
 import { BSC_NOT_CHECKED, registrationReadOf, type BscRegistrationRead } from "../bscRegistrationRead";
 import { publicDisplayName, sanitizePublicText } from "../publicText";
 import { buildArrivals, ARRIVALS_NEWEST_PER_CHAIN, ARRIVALS_WINDOW_HOURS, type Arrivals } from "@shared/arrivals";
 import { buildChainStats, buildExtraChainStats, CHAINS, extraChainsOn, extraProtocolOf, listedChainOf, parseProtocolList, protocolsOf, type ChainStat, type ChainStatsInput, type ExtraChainKey, type ExtraChainStat, type RegistryProfile } from "@shared/chains";
 import { buildNoosphereSample, MAX_FLEETS, MAX_LIGHTS, NOOSPHERE_PROTOCOLS, sampleModulus, type NoosphereSample } from "@shared/noosphere";
 import { cachedDirectoryRead } from "../readCache";
-import { type AgentDirectoryEntryRatings, computeRatingsSummary, parseReputationExternalKey, REPUTATION_KEY_PREFIX } from "../ratingsSurface";
+import { type AgentDirectoryEntryRatings, computeRatingsSummary, parseReputationExternalKey, ratingsWalkCurrent, REPUTATION_KEY_PREFIX } from "../ratingsSurface";
 import { getDb, requireDb } from "./core";
 import { listPublicIngestionSourceStatuses } from "./sources";
 import { agentDirectoryRelatedCounts, directoryVisibilityCondition, sanitizeDirectoryEntry } from "./directoryVisibility";
@@ -205,7 +205,7 @@ export async function getAgentDirectoryEntry(id: string) {
             mintTo !== null &&
             event.fromAddress !== null &&
             event.fromAddress === mintTo &&
-            event.blockNumber <= mintBlock + evmChain.handoutBlockWindow,
+            event.blockNumber <= mintBlock + handoutWindowAt(evmChain, mintBlock),
         })),
       };
     }
@@ -288,14 +288,7 @@ export async function getAgentDirectoryEntry(id: string) {
         .where(eq(agentDirectoryEntries.id, id))
         .limit(1);
       const agentId = anchor ? parseReputationExternalKey(anchor.externalKey) : null;
-      // One active reputation source per the ingestion design; a missing or
-      // inactive source means the ledger has no public home yet — ratings
-      // stays null rather than guessing a source.
-      const [source] = await db
-        .select({ id: ingestionSources.id })
-        .from(ingestionSources)
-        .where(and(eq(ingestionSources.protocol, "erc8004_reputation"), eq(ingestionSources.state, "active")))
-        .limit(1);
+      const source = await currentReputationSource();
       if (source && agentId !== null) {
         const rows = await db
           .select({
@@ -458,20 +451,29 @@ function countRobinhoodFeedbackEvents() {
   return cachedDirectoryRead("directory:robinhood-feedback", () => countRobinhoodFeedbackEventsUncached());
 }
 
+/**
+ * The active Robinhood reputation source and the active identity sources beside it, or null while the ratings are not measured: a source
+ * is missing or not active, or the ratings walk is behind the identity walk ({@link ratingsWalkCurrent}). One reputation source per the
+ * ingestion design, so a missing one is never guessed.
+ */
+async function currentReputationSource(): Promise<{ id: string; identities: Array<{ id: string }> } | null> {
+  const db = requireDb(await getDb());
+  const rows = await db
+    .select({ id: ingestionSources.id, protocol: ingestionSources.protocol, cursor: ingestionSources.cursor })
+    .from(ingestionSources)
+    .where(and(inArray(ingestionSources.protocol, ["erc8004_reputation", "erc8004"]), eq(ingestionSources.state, "active")));
+  const reputation = rows.find(row => row.protocol === "erc8004_reputation");
+  const identities = rows.filter(row => row.protocol === "erc8004");
+  if (!reputation || !ratingsWalkCurrent(reputation.cursor, identities.map(row => row.cursor))) return null;
+  return { id: reputation.id, identities };
+}
+
 /** The uncached scan behind {@link countRobinhoodFeedbackEvents}; only the cache wrapper calls it. */
 async function countRobinhoodFeedbackEventsUncached(): Promise<number | null> {
   const db = requireDb(await getDb());
-  const [reputation] = await db
-    .select({ id: ingestionSources.id })
-    .from(ingestionSources)
-    .where(and(eq(ingestionSources.protocol, "erc8004_reputation"), eq(ingestionSources.state, "active")))
-    .limit(1);
+  const reputation = await currentReputationSource();
   if (!reputation) return null;
-  const identities = await db
-    .select({ id: ingestionSources.id })
-    .from(ingestionSources)
-    .where(and(eq(ingestionSources.protocol, "erc8004"), eq(ingestionSources.state, "active")));
-  if (identities.length === 0) return null;
+  const { identities } = reputation;
   const [row] = await db
     .select({ count: sql<number>`count(*)` })
     .from(agentReputationEvents)

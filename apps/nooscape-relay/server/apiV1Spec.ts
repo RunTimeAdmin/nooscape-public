@@ -149,7 +149,7 @@ const agent = {
     },
     ratings: {
       type: ["object", "null"],
-      description: "A summary of the ratings recorded against the agent on Robinhood Chain, where they are read.",
+      description: "A summary of the ratings recorded against the agent on Robinhood Chain, where they are read. null where they are not, and while the read is behind the chain.",
       required: ["measured_through_block", "rating_count", "active_rating_count", "revoked_count", "response_count", "truncated"],
       additionalProperties: false,
       properties: {
@@ -260,7 +260,7 @@ const statsChain = {
     chain_id: nullable("integer", { description: "The EVM chain id, or null on Solana." }),
     indexed: { type: "boolean", description: "Whether Nooscape reads this chain now. A chain it does not read is not measured, which is not the same as zero." },
     acknowledged: nullable("integer", { description: "Entries the directory lists on this chain, under the public rules: an entry the site hides, withdraws or closes is not counted. null while the chain is not indexed. Never an endorsement." }),
-    ratings_recorded: nullable("integer", { description: "Ratings written on chain for the chain's identities, revoked ones included, where Nooscape counts them. null where it does not, which is not the same as zero. Not a score." }),
+    ratings_recorded: nullable("integer", { description: "Ratings written on chain for the chain's identities, revoked ones included, where Nooscape counts them. null where it does not, and while the read is behind the chain, which is not the same as zero. Not a score." }),
     registrations_on_chain: nullable("integer", { description: "Registrations the chain's registry holds, where Nooscape counts them apart from the entries it lists. The registrations the published listing rules do not list are held out, and held out is not judged. null where Nooscape does not count them, and while that count is not complete." }),
     new_in_24h: nullable("integer", { description: "Entries Nooscape first saw on this chain in the last 24 hours, by each entry's own first-seen time. null while the chain is not indexed or the count cannot be read." }),
     registries: {

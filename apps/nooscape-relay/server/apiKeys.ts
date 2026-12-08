@@ -28,13 +28,13 @@ export const BAD_KEY_PER_MINUTE = 20;
 const SIGNUPS_PER_ADDRESS_PER_DAY = 3;
 export const LIVE_KEYS_PER_EMAIL = 3;
 
-export type ApiKeyErrorCode = "UNAVAILABLE" | "BAD_EMAIL" | "TOO_MANY_SIGNUPS" | "TOO_MANY_KEYS" | "NOT_FOUND" | "BAD_TIER";
+export type ApiKeyErrorCode = "UNAVAILABLE" | "BAD_EMAIL" | "TOO_MANY_SIGNUPS" | "NOT_FOUND" | "BAD_TIER";
 
 const API_KEY_MESSAGES: Record<ApiKeyErrorCode, string> = {
   UNAVAILABLE: "API keys are not available right now.",
   BAD_EMAIL: "That is not an email address.",
-  TOO_MANY_SIGNUPS: "Too many keys were made from this address today. Try again tomorrow.",
-  TOO_MANY_KEYS: "That email already has the most live keys it may hold. Revoke one first.",
+  // One answer for both limits on making keys, so a stranger cannot try an email to learn whether it already holds three keys.
+  TOO_MANY_SIGNUPS: "No key was made. One address may make three keys a day, and one email may hold three live keys. Try again tomorrow, or revoke a key first.",
   NOT_FOUND: "That key is not in use.",
   BAD_TIER: "That is not a tier.",
 };
@@ -145,7 +145,7 @@ export async function createApiKey(input: { email: string; clientKey: string }):
     const mailbox = mailboxOf(email);
     const sameMailbox = mailbox.tagged ? or(eq(apiKeys.ownerEmail, mailbox.exact), like(apiKeys.ownerEmail, mailbox.tagged)) : eq(apiKeys.ownerEmail, mailbox.exact);
     const [live] = await db.select({ total: count() }).from(apiKeys).where(and(sameMailbox, isNull(apiKeys.revokedAt)));
-    if (Number(live?.total ?? 0) >= LIVE_KEYS_PER_EMAIL) throw new ApiKeyError("TOO_MANY_KEYS");
+    if (Number(live?.total ?? 0) >= LIVE_KEYS_PER_EMAIL) throw new ApiKeyError("TOO_MANY_SIGNUPS");
     const made = newApiKey();
     const id = randomUUID();
     await db.insert(apiKeys).values({ id, keyHash: made.hash, keyPrefix: made.prefix, ownerEmail: email, tier: "free" });

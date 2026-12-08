@@ -5,7 +5,8 @@ import { createConnection, createPool } from "mysql2/promise";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildChainStats, chainOf, CHAINS, parseProtocolList } from "@shared/chains";
 import * as schema from "../drizzle/schema";
-import { REPUTATION_KEY_PREFIX } from "./ratingsSurface";
+import { invalidateDirectoryReads } from "./readCache";
+import { RATINGS_BEHIND_BLOCKS, REPUTATION_KEY_PREFIX } from "./ratingsSurface";
 
 /**
  * The per-chain figures behind the Home chain tabs. The arithmetic is pure and
@@ -207,6 +208,8 @@ describe.skipIf(!dbReachable)("chain stats against a real database", () => {
     await writer.insert(schema.sourceProjectionDecisions).values({ sourceId, state: "public", rationale: "chain stats test", decidedByUserId: operatorUserId, approvedRunId: runId });
   }
 
+  const HEAD = 123_000_000;
+  const forward = (block: number) => `fw:${block}#0x${"ab".repeat(32)}`;
   const stat = async (chain: string) => (await db.readChainStats()).find(row => row.chain === chain)!;
 
   beforeAll(async () => {
@@ -237,6 +240,7 @@ describe.skipIf(!dbReachable)("chain stats against a real database", () => {
 
     await source("src-rh-id", "erc8004", "active", new Date("2026-10-14T10:00:00Z"));
     await source("src-rh-rep", "erc8004_reputation", "active", new Date("2026-10-14T12:00:00Z"));
+    for (const id of ["src-rh-id", "src-rh-rep"]) await writer.update(schema.ingestionSources).set({ cursor: forward(HEAD) }).where(eq(schema.ingestionSources.id, id));
     await source("src-sol-meta", "solana_registry", "active", new Date("2026-10-14T11:00:00Z"));
     await source("src-sol-8004", "solana_8004", "paused", new Date("2026-10-14T13:00:00Z"));
     await source("src-bnb", "erc8004_bsc", "paused");
@@ -375,6 +379,18 @@ describe.skipIf(!dbReachable)("chain stats against a real database", () => {
     expect(robinhood.acknowledged).toBe(2);
     await db.decideIngestionSource({ sourceId: "src-rh-rep", decision: "active", decidedByUserId: operatorUserId, rationale: "chain stats test resume" });
     expect((await stat("robinhood")).feedbackEvents).toBe(3);
+  });
+
+  it("leaves Robinhood's ratings unmeasured while the ratings walk has not gone forward or is more than one run behind", async () => {
+    const at = async (cursor: string | null) => {
+      await writer.update(schema.ingestionSources).set({ cursor }).where(eq(schema.ingestionSources.id, "src-rh-rep"));
+      invalidateDirectoryReads();
+      return (await stat("robinhood")).feedbackEvents;
+    };
+    expect(await at("rb:done")).toBeNull();
+    expect(await at(forward(HEAD - RATINGS_BEHIND_BLOCKS - 1))).toBeNull();
+    expect(await at(forward(HEAD - RATINGS_BEHIND_BLOCKS))).toBe(3);
+    expect(await at(forward(HEAD))).toBe(3);
   });
 
   it("indexes BNB Chain, with its entries, once its source is approved", async () => {

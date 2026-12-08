@@ -15,7 +15,7 @@ export function CatchFind({ view }: { view: PublicCatch }) {
   const links = linkedAgents(view);
   return (
     <>
-      <p data-owl-avoid="" className="mt-4 text-xl leading-snug tracking-[-.03em] text-ns-ink sm:text-2xl">{view.headline}</p>
+      <p data-owl-avoid="" className="mt-4 text-xl leading-snug tracking-[-.02em] text-ns-ink sm:text-2xl">{view.headline}</p>
       <p data-owl-avoid="" className="mt-3 max-w-prose text-sm leading-6 text-ns-ink-dim">{view.detail}</p>
       {links.length > 0 && (
         <div data-owl-avoid="" className="mt-4">
@@ -107,7 +107,7 @@ export function OwlsCatch() {
 
       {state.kind === "quiet" && (
         <>
-          <p data-owl-avoid="" className="mt-4 text-xl leading-snug tracking-[-.03em] text-ns-ink sm:text-2xl">{QUIET_COPY[state.reason].title}</p>
+          <p data-owl-avoid="" className="mt-4 text-xl leading-snug tracking-[-.02em] text-ns-ink sm:text-2xl">{QUIET_COPY[state.reason].title}</p>
           <p data-owl-avoid="" className="mt-3 max-w-prose text-sm leading-6 text-ns-ink-dim">{QUIET_COPY[state.reason].detail}</p>
           {state.latest && <Newest view={state.latest} />}
           <div data-owl-avoid="" className="mt-auto pt-5">

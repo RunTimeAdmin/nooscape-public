@@ -26,7 +26,7 @@ import {
   type Erc8004Chain,
 } from "./erc8004Chains";
 import { DEMO_CHAIN } from "./erc8004TestChain";
-import { evmIdentityChain } from "./evmIdentityChains";
+import { evmIdentityChain, handoutWindowAt } from "./evmIdentityChains";
 import { ROBINHOOD_HANDOUT_BLOCK_WINDOW } from "./robinhood";
 
 const MIB = 1024 * 1024;
@@ -121,6 +121,7 @@ describe("the Base entry", () => {
       maxLogRange: 1_000,
       maxWindowLogs: 40_000,
       handoutBlockWindow: 1_800,
+      handoutWindowChange: { fromMintBlock: 53_556_155, blockWindow: 18_000 },
       sourceKey: "base-erc8004-identity-registry",
       provider: { kind: "pinned", rootUrl: "https://base-mainnet.g.alchemy.com", allowedHostname: "base-mainnet.g.alchemy.com" },
       rpcEnvVar: "BASE_RPC_URL",
@@ -524,6 +525,8 @@ describe("the list of chains", () => {
     expect(says(problemsWith({ identityRegistry: "0x1234" }), "not an address")).toBe(true);
     expect(says(problemsWith({ deployBlock: 0 }), "deploy block")).toBe(true);
     expect(says(problemsWith({ handoutBlockWindow: 0 }), "hand-out block window")).toBe(true);
+    expect(says(problemsWith({ handoutWindowChange: { fromMintBlock: 0, blockWindow: 18_000 } }), "changed hand-out window")).toBe(true);
+    expect(says(problemsWith({ handoutWindowChange: { fromMintBlock: 53_556_155, blockWindow: 0 } }), "changed hand-out window")).toBe(true);
     expect(says(problemsWith({ maxWindowLogs: 1.5 }), "window log bound")).toBe(true);
   });
 
@@ -607,12 +610,20 @@ describe("looking a chain up", () => {
     }
   });
 
+  it("gives a Base token the hour of the block time it was minted at, and every other chain one hour", () => {
+    const base = evmIdentityChain("erc8004_base")!;
+    expect(handoutWindowAt(base, 53_556_154)).toBe(1_800);
+    expect(handoutWindowAt(base, 53_556_155)).toBe(18_000);
+    expect(handoutWindowAt(evmIdentityChain("erc8004")!, 90_000_000)).toBe(36_000);
+    expect(ERC8004_CHAINS.filter(chain => chain.handoutWindowChange).map(chain => chain.protocol)).toEqual(["erc8004_base"]);
+  });
+
   it("gives the EVM chain facts the hand-out rule needs, from the list for a chain of the pass and from Robinhood Chain's own constant for it", () => {
     expect(evmIdentityChain("erc8004")).toEqual({ chainId: 4663, label: "Robinhood Chain", handoutBlockWindow: ROBINHOOD_HANDOUT_BLOCK_WINDOW });
     expect(evmIdentityChain("erc8004")!.handoutBlockWindow).toBe(36_000);
     expect(evmIdentityChain("erc8004_bsc")).toEqual({ chainId: 56, label: "BNB Smart Chain", handoutBlockWindow: 8_000 });
     expect(evmIdentityChain("erc8004_eth")).toEqual({ chainId: 1, label: "Ethereum", handoutBlockWindow: 299 });
-    expect(evmIdentityChain("erc8004_base")).toEqual({ chainId: 8453, label: "Base", handoutBlockWindow: 1_800 });
+    expect(evmIdentityChain("erc8004_base")).toEqual({ chainId: 8453, label: "Base", handoutBlockWindow: 1_800, handoutWindowChange: { fromMintBlock: 53_556_155, blockWindow: 18_000 } });
     expect(evmIdentityChain("erc8004_arc")).toEqual({ chainId: 5042, label: "Arc", handoutBlockWindow: 7_080 });
     for (const protocol of ["erc8004_reputation", "usdg_settlement", "solana_8004", "constructor", "__proto__", "toString", ""]) {
       expect(evmIdentityChain(protocol), protocol).toBeNull();

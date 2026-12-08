@@ -223,7 +223,9 @@ export function checkFlags({ chain, now, entry, facts }: CheckFlagsInput) {
         revoked_count: null,
         revoked_share: null,
         measured_through_block: null,
-        basis: "Ratings are read on Robinhood Chain only, so nothing is measured for this agent.",
+        basis: chain === "robinhood"
+          ? "The ratings of this registry are not read up to date, so nothing is measured for this agent. That is not the same as none."
+          : "Ratings are read on Robinhood Chain only, so nothing is measured for this agent.",
       };
 
   // ---- fleet size: listings registered by one wallet

@@ -34,7 +34,7 @@ function Figure({ label, note, value }: { label: React.ReactNode; note: string; 
   return (
     <div className="chain-figure rounded-xl p-4">
       <p className="font-mono text-xs uppercase tracking-[.14em] text-[#819588]">{label}</p>
-      <p className="mt-2 font-mono text-3xl leading-none tracking-[-.04em] text-[#F2FFF5]">
+      <p className="mt-2 font-mono text-3xl leading-none tracking-[-.02em] text-[#F2FFF5]">
         {value === null ? (
           <span className="text-base text-[#819588]">not measured here</span>
         ) : (

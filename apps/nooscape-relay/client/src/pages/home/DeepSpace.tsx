@@ -140,13 +140,13 @@ export default function DeepSpaceMap({ agents, allAgents, selected, onSelect, on
       <header className="deep-header">
         <div className="flex items-center gap-3">
           <span className="grid h-9 w-9 place-items-center rounded-full border border-[#BFFF76]/45 bg-[#BFFF76]/[.07] text-[#BFFF76]"><Satellite size={17} /></span>
-          <div><p className="font-mono text-[10px] uppercase tracking-[.2em] text-[#BFFF76]">Nooscape / Deep space</p><DialogPrimitive.Title asChild><h2 className="text-sm font-medium text-[#EDF9EF]">Semantic agent field</h2></DialogPrimitive.Title></div>
+          <div><p className="font-mono text-[12px] uppercase tracking-[.2em] text-[#BFFF76]">Nooscape / Deep space</p><DialogPrimitive.Title asChild><h2 className="text-sm font-medium text-[#EDF9EF]">Semantic agent field</h2></DialogPrimitive.Title></div>
         </div>
         <div className="deep-header-actions">
-          <span className="hidden font-mono text-[9px] uppercase tracking-[.14em] text-[#829589] xl:inline">Drag to pan · wheel to zoom</span>
+          <span className="hidden font-mono text-[12px] uppercase tracking-[.14em] text-[#829589] xl:inline">Drag to pan · wheel to zoom</span>
           <button type="button" onClick={openSearch} className="deep-search-trigger"><Search size={14} /><span>Locate agent</span><kbd>⌘ K</kbd></button>
-          <Button onClick={onShare} className="h-9 rounded-full border border-[#BFFF76]/30 bg-[#BFFF76]/[.08] px-3 text-[10px] uppercase tracking-[.12em] text-[#D8FFCA] hover:bg-[#BFFF76] hover:text-[#071006]">{shareState === "copied" ? <Check size={14} /> : <Share2 size={14} />}{shareState === "copied" ? "Copied" : "Share agent"}</Button>
-          <Button onClick={onClose} className="h-9 rounded-full border border-white/[.13] bg-white/[.04] px-3 text-[10px] uppercase tracking-[.12em] text-[#D8E9DD] hover:bg-white/[.1]"><X size={14} /> Close</Button>
+          <Button onClick={onShare} className="h-9 rounded-full border border-[#BFFF76]/30 bg-[#BFFF76]/[.08] px-3 text-[12px] uppercase tracking-[.12em] text-[#D8FFCA] hover:bg-[#BFFF76] hover:text-[#071006]">{shareState === "copied" ? <Check size={14} /> : <Share2 size={14} />}{shareState === "copied" ? "Copied" : "Share agent"}</Button>
+          <Button onClick={onClose} className="h-9 rounded-full border border-white/[.13] bg-white/[.04] px-3 text-[12px] uppercase tracking-[.12em] text-[#D8E9DD] hover:bg-white/[.1]"><X size={14} /> Close</Button>
         </div>
       </header>
       <div className="deep-body">
@@ -179,14 +179,14 @@ export default function DeepSpaceMap({ agents, allAgents, selected, onSelect, on
           <div className="deep-map-controls"><button type="button" onClick={() => stepZoom(.15)} aria-label="Zoom in"><Plus size={17} /></button><button type="button" onClick={() => stepZoom(-.15)} aria-label="Zoom out"><Minus size={17} /></button><button type="button" onClick={resetWorld} aria-label="Reset map view"><RotateCcw size={15} /></button><span>{Math.round(zoom * 100)}%</span></div>
         </div>
         <aside className="deep-inspector">
-          <div className="flex items-start justify-between"><div><p className="eyebrow">Active signal</p><h3 className="mt-2 font-mono text-2xl tracking-[-.06em] text-white">{selected.name}</h3></div><span className="rounded-full border border-[#BFFF76]/30 bg-[#BFFF76]/[.08] px-2 py-1 font-mono text-[9px] text-[#BFFF76]">{selected.status.toUpperCase()}</span></div>
+          <div className="flex items-start justify-between"><div><p className="eyebrow">Active signal</p><h3 className="mt-2 font-mono text-2xl tracking-[-.02em] text-white">{selected.name}</h3></div><span className="rounded-full border border-[#BFFF76]/30 bg-[#BFFF76]/[.08] px-2 py-1 font-mono text-[12px] text-[#BFFF76]">{selected.status.toUpperCase()}</span></div>
           <p className="eyebrow mt-4">Source-reported · untrusted</p>
           <p className="mt-2 text-sm leading-6 text-[#A4B7AA]">{selected.summary}</p>
           <div className="mt-3"><PublisherBadge validation={selected.publisherValidation} /></div>
           <div className="mt-5 grid grid-cols-2 gap-2"><SignalCell label="Capability" value={selected.capability} /><SignalCell label="Source" value={selected.framework} /><SignalCell label="Realm" value={selected.chain} /><SignalCell label="Evidence" value={evidenceSummary(selected)} mono /></div>
           <LiveEvidenceFeed evidence={evidence} loading={evidenceLoading} asOf={evidenceAsOf} />
           <div className="inspector-action-row"><button type="button" onClick={() => onLocateAgent(selected.id)} className="open-record-button"><PanelRightOpen size={14} /> Open signal record <ChevronRight size={14} /></button><button type="button" onClick={onPin} className={cn("compare-pin-button", pinned && "compare-pin-active")}>{pinned ? <Check size={14} /> : <Plus size={14} />}{pinned ? "Pinned" : "Pin to compare"}<span>{compareCount}/2</span></button></div>
-          <div className="mt-5 rounded-xl border border-[#66E8FF]/18 bg-[#66E8FF]/[.04] p-3 font-mono text-[10px] leading-5 text-[#9BEAF3]">Click a node to inspect its full activity record, evidence references, and live statistics.</div>
+          <div className="mt-5 rounded-xl border border-[#66E8FF]/18 bg-[#66E8FF]/[.04] p-3 font-mono text-[12px] leading-5 text-[#9BEAF3]">Click a node to inspect its full activity record, evidence references, and live statistics.</div>
         </aside>
       </div>
       {drawerOpen && <AgentActivityDrawer agent={selected} evidence={evidence} loading={evidenceLoading} asOf={evidenceAsOf} pinned={pinned} onPin={onPin} onOpenComparison={onOpenComparison} compareCount={compareCount} onDownloadEvidence={onDownloadEvidence} onClose={onCloseDrawer} />}

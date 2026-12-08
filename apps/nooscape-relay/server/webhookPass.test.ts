@@ -155,7 +155,7 @@ describe("what a key hears, and only what it watches", () => {
     expect(r.mem.all()).toHaveLength(1);
   });
 
-  it("tells the keys that watch the listing, and no key that does not, is free, ended, has no webhook or has had its webhook turned off", async () => {
+  it("tells the keys that watch the listing, and no key that does not, is free, ended or has no webhook; one turned off is told once it is set again", async () => {
     const r = rig({ "key-b": { tier: "builder" }, "key-p": { tier: "pro" }, "key-f": { tier: "free" }, "key-r": { tier: "builder", revoked: true }, "key-d": { tier: "builder" }, "key-n": { tier: "builder" }, "key-o": { tier: "builder" } });
     for (const keyId of ["key-b", "key-p", "key-f", "key-r", "key-d"]) await r.watch(keyId);
     await r.mem.store.addWatches("key-n", [ROBINHOOD_ENTRY.id]);
@@ -164,8 +164,35 @@ describe("what a key hears, and only what it watches", () => {
     r.advance(MINUTE);
     r.ledgers.claims.push(claimEdit(1, new Date(T0.getTime() + 30_000)));
     const report = await r.run();
-    expect(report).toMatchObject({ created: 2, sent: 2 });
+    // The webhook that is off has its event written, and it waits.
+    expect(report).toMatchObject({ created: 3, sent: 2 });
     expect(r.sent.map(call => call.url).sort()).toEqual(["https://hooks.example.com/key-b", "https://hooks.example.com/key-p"]);
+    expect(r.mem.all().filter(row => row.keyId === "key-d")).toMatchObject([{ status: "pending", attempts: 0 }]);
+    r.advance(MINUTE);
+    expect(await r.run()).toMatchObject({ created: 0, sent: 0 });
+    await r.mem.store.setWebhook("key-d", "https://hooks.example.com/key-d");
+    expect(await r.run()).toMatchObject({ created: 0, sent: 1 });
+    expect(r.sent[2]).toMatchObject({ url: "https://hooks.example.com/key-d" });
+    expect(JSON.parse(r.sent[2]!.body)).toMatchObject({ type: "claim.changed", data: { seq: 1 } });
+  });
+
+  it("writes what happens while a webhook is off and sends it, oldest first, once the webhook is set again", async () => {
+    const r = rig({ "key-b": { tier: "builder" } });
+    await r.watch("key-b");
+    r.mem.webhooks.set("key-b", { ...r.mem.webhooks.get("key-b")!, disabledAt: T0 });
+    for (const seq of [1, 2, 3]) {
+      r.advance(MINUTE);
+      r.ledgers.claims.push(claimEdit(seq, new Date(T0.getTime() + seq * MINUTE - 30_000)));
+      expect(await r.run()).toMatchObject({ created: 1, sent: 0 });
+    }
+    expect(r.mem.all().map(row => row.status)).toEqual(["pending", "pending", "pending"]);
+    await r.mem.store.setWebhook("key-b", "https://hooks.example.com/key-b");
+    expect(await r.run()).toMatchObject({ created: 0, sent: 3 });
+    expect(r.sent.map(call => [call.url, JSON.parse(call.body).data.seq])).toEqual([
+      ["https://hooks.example.com/key-b", 1],
+      ["https://hooks.example.com/key-b", 2],
+      ["https://hooks.example.com/key-b", 3],
+    ]);
   });
 
   it("names an ownership change on an EVM registry with its hand-out flag, and on Solana with its signature", async () => {

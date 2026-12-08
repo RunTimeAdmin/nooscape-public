@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, max, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/mysql2";
 import { agentDirectoryChainActivity, agentDirectoryEntries, agentDirectoryUsdgSettlements, agentSolanaActivity, ingestionSources, IngestionSource } from "../../drizzle/schema";
 import { ROBINHOOD_HANDOUT_BLOCK_WINDOW } from "../ingestion/robinhood";
-import { evmIdentityChain } from "../ingestion/evmIdentityChains";
+import { evmIdentityChain, handoutWindowAt, type HandoutHour } from "../ingestion/evmIdentityChains";
 import { publicDisplayName } from "../publicText";
 import { balancedNewest } from "@shared/balancedNewest";
 import { cachedDirectoryRead } from "../readCache";
@@ -31,7 +31,7 @@ export type DirectoryMintAnchor = {
 /**
  * The stored hand-out rule (identical to the rollup's): a secondary Transfer
  * from the minting wallet inside the mint-hour window. Feed and series share
- * this classifier so the two surfaces can never disagree. The window is
+ * this classifier so the two surfaces can never disagree. The hour is
  * Robinhood Chain's unless the caller gives another chain's own.
  */
 export function isHandoutEvent(
@@ -39,12 +39,12 @@ export function isHandoutEvent(
   blockNumber: number,
   fromAddress: string | null,
   anchor: DirectoryMintAnchor | undefined,
-  blockWindow: number = ROBINHOOD_HANDOUT_BLOCK_WINDOW
+  hour: HandoutHour = { handoutBlockWindow: ROBINHOOD_HANDOUT_BLOCK_WINDOW }
 ) {
   if (kind !== "secondary" || !anchor || anchor.anchorMintBlock === null || anchor.anchorMintTo === null) {
     return false;
   }
-  return fromAddress !== null && fromAddress === anchor.anchorMintTo && blockNumber <= anchor.anchorMintBlock + blockWindow;
+  return fromAddress !== null && fromAddress === anchor.anchorMintTo && blockNumber <= anchor.anchorMintBlock + handoutWindowAt(hour, anchor.anchorMintBlock);
 }
 
 function directoryActivityAnchorKey(sourceId: string, externalKey: string) {
@@ -138,7 +138,7 @@ async function readAgentDirectoryActivityFeedUncached(limit = MAX_AGENT_DIRECTOR
   const sourceIds = await activeSourceIdsOf(db, protocol);
   if (sourceIds.length === 0) return [];
   // A hand-out is a block count, which differs by chain: each chain reads its own mint hour.
-  const handoutWindow = evmIdentityChain(protocol)?.handoutBlockWindow ?? ROBINHOOD_HANDOUT_BLOCK_WINDOW;
+  const handoutHour = evmIdentityChain(protocol) ?? undefined;
   const rows = await db
     .select({
       sourceId: agentDirectoryChainActivity.sourceId,
@@ -172,7 +172,7 @@ async function readAgentDirectoryActivityFeedUncached(limit = MAX_AGENT_DIRECTOR
     logIndex: Number(row.logIndex),
     fromAddress: row.fromAddress,
     toAddress: row.toAddress,
-    isHandout: isHandoutEvent(row.kind, Number(row.blockNumber), row.fromAddress, anchors.get(directoryActivityAnchorKey(row.sourceId, row.externalKey)), handoutWindow),
+    isHandout: isHandoutEvent(row.kind, Number(row.blockNumber), row.fromAddress, anchors.get(directoryActivityAnchorKey(row.sourceId, row.externalKey)), handoutHour),
     entryId: row.entryId,
     displayName: publicDisplayName(row.displayName, row.externalKey),
   }));

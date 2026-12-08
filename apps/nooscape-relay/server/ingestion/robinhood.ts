@@ -87,7 +87,7 @@ const REQUEST_TIMEOUT_MS = 20_000;
 const TRANSIENT_RPC_HTTP_STATUSES = new Set([403, 429, 500, 502, 503, 504]);
 const RPC_RETRY_BACKOFF_MS = [1_500, 3_500, 10_000, 30_000, 60_000];
 /**
- * The waits of the scheduled walk: 5 seconds in all, where the manual adapters wait out 105. A tick has 150 seconds in all and its later steps
+ * The waits of the scheduled walk: 5 seconds in all, where the manual adapters wait out 105. A tick has 240 seconds in all and its later steps
  * skip a tick that has run 90 to 100, so a throttle that does not clear in a few seconds ends the run, which keeps its cursor, and the next
  * tick tries again from the same place.
  */
