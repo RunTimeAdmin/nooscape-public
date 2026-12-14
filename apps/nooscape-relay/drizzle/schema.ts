@@ -302,6 +302,45 @@ export const agentDirectoryListingPins = mysqlTable(
 );
 
 /**
+ * What a listed entry's registration file claims, read by the claims step (server/registrationClaimsStep.ts,
+ * docs/approvals/2026-12-09-registration-claims.md), with the wallet its registry held when the file was read. One row per entry, replaced at
+ * each read. Only the claims are kept: the numeric ids the file gives for this chain's registry and the wallets it names on this chain, never
+ * the file. The facts (`names_other_agent`, `unfilled_id`, `wallet_not_held`) are worked out from these when they are shown
+ * (server/registrationClaims.ts), so a change of wording needs no rewrite.
+ */
+export const agentRegistrationClaims = mysqlTable(
+  "agent_registration_claims",
+  {
+    sourceId: varchar("sourceId", { length: 36 }).notNull(),
+    externalKey: varchar("externalKey", { length: 512 }).notNull(),
+    /** SHA-256 hex of the link the claims were read from. An entry whose link hash differs is due again. */
+    uriHash: varchar("uriHash", { length: 64 }).notNull(),
+    /** read: a file that is a JSON object · not_registration: text that is not one · gone: nothing to read (404, 410, no CID) · failed: tried again later. */
+    status: mysqlEnum("status", ["read", "not_registration", "gone", "failed"]).notNull(),
+    failReason: varchar("failReason", { length: 200 }),
+    /** Tries since the last read that worked. */
+    attempts: int("attempts").default(0).notNull(),
+    lastAttemptAt: timestamp("lastAttemptAt").defaultNow().notNull(),
+    /** When the file was last read. Null until it has been. */
+    readAt: timestamp("readAt"),
+    /** Whether the file names this chain's registry at all. Null until it has been read. */
+    namesThisRegistry: boolean("namesThisRegistry"),
+    /** The numeric ids the file gives for this registry, space separated, at most 8. */
+    claimedIds: varchar("claimedIds", { length: 640 }),
+    /** The wallets the file names on this chain, lower case, space separated, at most 4. */
+    claimedWallets: varchar("claimedWallets", { length: 180 }),
+    /** What `getAgentWallet` answered when the file was read; read only when the file names a wallet. */
+    chainWalletStatus: mysqlEnum("chainWalletStatus", ["held", "none", "not_read"]),
+    chainWallet: varchar("chainWallet", { length: 42 }),
+    chainReadAt: timestamp("chainReadAt"),
+  },
+  table => [
+    primaryKey({ columns: [table.sourceId, table.externalKey], name: "agent_registration_claims_pk" }),
+    index("agent_registration_claims_due_idx").on(table.sourceId, table.status, table.lastAttemptAt),
+  ]
+);
+
+/**
  * The registrations of one host that a chain pass counted and did not store, because the host already holds its cap of stored rows
  * (`hostRowCap` in server/ingestion/erc8004Chains.ts, docs/flood-host-cap-2026-10-21.md). One platform registered 140,000 agents a day
  * on Base, a registry row and two ledger rows each, against a database limit of 6 GB. A host that far past the listing rule's bar is

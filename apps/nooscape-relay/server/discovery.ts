@@ -114,12 +114,13 @@ const SKILL_CALLS = [
   { method: "POST", path: "/api/v1/check", note: "The body and the answer are described below." },
 ] as const;
 
-/** The check's four flags, in the order the OpenAPI document lists them, each in the words of that document; a test holds the names to it. */
+/** The check's five flags, in the order the OpenAPI document lists them, each in the words of that document; a test holds the names to it. */
 const CHECK_FLAGS = [
   ["first_seen", `when Nooscape first saw the listing, which is not when the agent was registered; it is present when that was within ${FIRST_SEEN_WITHIN_DAYS} days`],
   ["ownership_changes", "changes of hands that the registry's transfers record"],
   ["revoked_feedback", "ratings recorded against the agent and how many the rater later revoked"],
   ["fleet", "identities registered by one wallet, and nothing more"],
+  ["registration_file", "what the agent's registration file said when Nooscape last read it, set beside the registry; it is present when the file gives another agent's id and not this one's, or names a wallet the registry does not hold"],
 ] as const;
 
 /**
@@ -174,7 +175,7 @@ export function skillText(index: Index): string {
     "",
     "## The pre-flight check",
     "",
-    `\`POST /api/v1/check\` takes a JSON body with exactly one of \`agent\` (a chain and an id, plus \`registry\` on Solana, such as \`${JSON.stringify(CHECK_BODY_EXAMPLE)}\`), \`wallet\` (an address) or \`url\` (an endpoint address: only its host is used, and nothing is fetched). A wallet or a url is answered for the listings that match it exactly, newest first, up to ${CHECK_RESULT_LIMIT}. Each result has an evidence level, the sources the facts were read from and four dated flags:`,
+    `\`POST /api/v1/check\` takes a JSON body with exactly one of \`agent\` (a chain and an id, plus \`registry\` on Solana, such as \`${JSON.stringify(CHECK_BODY_EXAMPLE)}\`), \`wallet\` (an address) or \`url\` (an endpoint address: only its host is used, and nothing is fetched). A wallet or a url is answered for the listings that match it exactly, newest first, up to ${CHECK_RESULT_LIMIT}. Each result has an evidence level, the sources the facts were read from and five dated flags:`,
     "",
     ...CHECK_FLAGS.map(([name, meaning]) => `- \`${name}\`: ${meaning}.`),
     "",
@@ -267,7 +268,7 @@ const decimalUsd = (amount: string) => (Number(amount) / 1_000_000).toFixed(6);
 const API_CONTACT_EMAIL = "support@nooscape.si";
 
 /** What an agent reads first about the check (`info.x-guidance`): a description of the route, and nothing that tells an agent what to conclude. */
-const OPENAPI_GUIDANCE = `Nooscape lists the AI agents that public registries record and reports dated facts about them. POST /api/v1/check takes a JSON body with exactly one of agent (a chain and an id), wallet or url, and answers for each listing it matches with an evidence level, four dated flags and the sources they were read from. It gives no score, rating or verdict. With no API key the call is paid per request in USDC: the first request is answered 402 with the price and the terms for each network that takes payment, and the same request sent again with a PAYMENT-SIGNATURE header is answered with the facts. A payment is charged only for an answer that was built and delivered. The whole API is described at ${PAGE_ORIGIN}/api/v1/openapi.json.`;
+const OPENAPI_GUIDANCE = `Nooscape lists the AI agents that public registries record and reports dated facts about them. POST /api/v1/check takes a JSON body with exactly one of agent (a chain and an id), wallet or url, and answers for each listing it matches with an evidence level, five dated flags and the sources they were read from. It gives no score, rating or verdict. With no API key the call is paid per request in USDC: the first request is answered 402 with the price and the terms for each network that takes payment, and the same request sent again with a PAYMENT-SIGNATURE header is answered with the facts. A payment is charged only for an answer that was built and delivered. The whole API is described at ${PAGE_ORIGIN}/api/v1/openapi.json.`;
 
 /** The `components` that `roots` reach through `$ref`, so a document carries the schemas of the routes it describes and not the whole API's. */
 function reachableComponents(components: Record<string, Record<string, unknown>>, roots: unknown[]) {

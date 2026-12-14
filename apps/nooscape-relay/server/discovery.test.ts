@@ -155,14 +155,14 @@ describe("the skill file", () => {
     for (const option of registry!.schema!.enum!) expect(text, option).toContain(option);
   });
 
-  it("names the check's four flags in the order the OpenAPI document lists them, and says what a present first_seen means and how many listings a wallet or a url gets", () => {
-    expect(JSON.stringify(apiV1SpecFor(CHAINS))).toContain('"required":["first_seen","ownership_changes","revoked_feedback","fleet"]');
+  it("names the check's five flags in the order the OpenAPI document lists them, and says what a present first_seen means and how many listings a wallet or a url gets", () => {
+    expect(JSON.stringify(apiV1SpecFor(CHAINS))).toContain('"required":["first_seen","ownership_changes","revoked_feedback","fleet","registration_file"]');
     const text = skillText(index());
     const flags = text
       .split("\n")
-      .filter(line => /^- `(first_seen|ownership_changes|revoked_feedback|fleet)`: /.test(line))
+      .filter(line => /^- `(first_seen|ownership_changes|revoked_feedback|fleet|registration_file)`: /.test(line))
       .map(line => line.slice(3, line.indexOf("`", 3)));
-    expect(flags).toEqual(["first_seen", "ownership_changes", "revoked_feedback", "fleet"]);
+    expect(flags).toEqual(["first_seen", "ownership_changes", "revoked_feedback", "fleet", "registration_file"]);
     expect(text).toContain("it is present when that was within 30 days");
     expect(text).toContain("A wallet or a url is answered for the listings that match it exactly, newest first, up to 10.");
     expect(text).toContain(`\`${JSON.stringify(CHECK_BODY_EXAMPLE)}\``);

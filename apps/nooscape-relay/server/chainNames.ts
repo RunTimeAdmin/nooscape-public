@@ -173,7 +173,7 @@ async function heal(db: Db, source: IngestionSource, tally: Tally, day: string) 
 }
 
 /** The source row records the node the chain's own entry approves (the same test the pass makes before it reads). */
-function sourceMatchesChain(chain: Erc8004Chain, source: IngestionSource): boolean {
+export function sourceMatchesChain(chain: Erc8004Chain, source: IngestionSource): boolean {
   return source.protocol === chain.protocol && (chain.provider.kind === "pinned" ? source.rootUrl === chain.provider.rootUrl && source.allowedHostname === chain.provider.allowedHostname : source.rootUrl === `https://${source.allowedHostname}`);
 }
 

@@ -4,6 +4,7 @@ import { AGENT_ID_MAX_CHARS, API_CHAINS, CHAIN_KEYS, type ApiChain } from "./api
 import { CHAIN_BLOCKS_PER_DAY } from "./db";
 import { canonicalHost } from "./hostName";
 import { erc8004ChainOfProtocol } from "./ingestion/erc8004Chains";
+import { registrationFileFlag, type RegistrationFileFlag } from "./registrationClaims";
 
 /**
  * The pre-flight check (docs/data-access-2026-10-19.md, stage D3): for an agent, a wallet or an endpoint URL, the evidence level, a few
@@ -78,10 +79,17 @@ export function hostOfUrl(raw: string): string | null {
 export const PAY_TO_BASIS =
   "The address you gave, compared with the wallet that the agent's registry returned for getAgentWallet when the check ran. A registry holds a wallet only when the agent's owner registered one or set one with that wallet's signature, and it clears the wallet when the agent changes hands, so none is common. A match shows only that the registry lists that address as the agent's wallet. It does not show that the endpoint, the network of the payment or the payee a payment names is the agent's, and a delegation from the wallet is not read.";
 
+/**
+ * Addresses that tokens are sent to in order to destroy them: the zero address and the conventional 0x...dEaD. No one is known to hold a key
+ * for either, so a payment made to one reaches no one. A fact about the address alone, given whatever the registry holds.
+ */
+export const BURN_ADDRESSES: ReadonlySet<string> = new Set(["0x0000000000000000000000000000000000000000", "0x000000000000000000000000000000000000dead"]);
+
 export type PayToOutcome = "matches_agent_wallet" | "differs_from_agent_wallet" | "no_agent_wallet" | "not_read";
 
 export type PayToResult = {
   address: string;
+  burn_address: boolean;
   outcome: PayToOutcome;
   agent_wallet: string | null;
   read_at: string | null;
@@ -92,11 +100,12 @@ export type PayToResult = {
 /** A pay_to set against what the agent's registry holds. A read that was not made has no date and no wallet, and says why. */
 export function payToResult(payTo: string, read: WalletRead, now: Date): PayToResult {
   const address = payTo.toLowerCase();
-  if (read.status === "not_read") return { address, outcome: "not_read", agent_wallet: null, read_at: null, reason: read.reason, basis: PAY_TO_BASIS };
+  const burn_address = BURN_ADDRESSES.has(address);
+  if (read.status === "not_read") return { address, burn_address, outcome: "not_read", agent_wallet: null, read_at: null, reason: read.reason, basis: PAY_TO_BASIS };
   const wallet = read.status === "held" ? read.wallet.toLowerCase() : null;
   const outcome: PayToOutcome = wallet === null ? "no_agent_wallet" : wallet === address ? "matches_agent_wallet" : "differs_from_agent_wallet";
   // A kept answer says when it was read, not when it was given.
-  return { address, outcome, agent_wallet: wallet, read_at: new Date(read.readAt ?? now.getTime()).toISOString(), reason: null, basis: PAY_TO_BASIS };
+  return { address, burn_address, outcome, agent_wallet: wallet, read_at: new Date(read.readAt ?? now.getTime()).toISOString(), reason: null, basis: PAY_TO_BASIS };
 }
 
 // ---------------------------------------------------------------- the flags
@@ -116,6 +125,8 @@ export type CheckFlagsInput = {
       events: Array<{ kind: string; blockNumber: number; isHandout?: boolean }>;
     } | null;
     ratings?: { measuredThroughBlock: number | null; ratingCount: number; revokedCount: number; truncated?: boolean } | null;
+    /** On the six chains the claims step reads: the flag from its row, or null when the row could not be read. Absent on any other chain. */
+    registrationFile?: RegistrationFileFlag | null;
   };
   facts: { activityThroughBlock: number | null; solana: { transfers: number; latestRecordedAt: Date | string | null } | null };
 };
@@ -137,7 +148,10 @@ function fleetBasis(chain: ApiChain): string {
   return `A fleet means identities registered by one wallet, and nothing more. ${wallet} ${others} They do not show common ownership: anyone can register an agent that names a host or a name.`;
 }
 
-/** The four flags the plan names: new, ownership changed, revoked feedback share, fleet size. */
+/**
+ * The four flags the plan names (new, ownership changed, revoked feedback share, fleet size), and the registration file's claims beside the
+ * registry (docs/approvals/2026-12-09-registration-claims.md, stage 3).
+ */
 export function checkFlags({ chain, now, entry, facts }: CheckFlagsInput) {
   // ---- new: when Nooscape first saw the listing
   const first = entry.firstSeenAt ? new Date(entry.firstSeenAt) : null;
@@ -240,5 +254,8 @@ export function checkFlags({ chain, now, entry, facts }: CheckFlagsInput) {
       }
     : { present: null, listed_by_same_wallet: null, same_host_others: null, same_name_others: null, basis: "The look-alike counts are not available for this agent." };
 
-  return { first_seen: firstSeen, ownership_changes: ownership, revoked_feedback: revoked, fleet };
+  // ---- registration file: what the agent's file claims, beside its registry. Absent: a chain the step does not read; null: not read.
+  const registrationFile = entry.registrationFile === undefined ? registrationFileFlag(chain, "", undefined) : (entry.registrationFile ?? registrationFileFlag(chain, "", null));
+
+  return { first_seen: firstSeen, ownership_changes: ownership, revoked_feedback: revoked, fleet, registration_file: registrationFile };
 }

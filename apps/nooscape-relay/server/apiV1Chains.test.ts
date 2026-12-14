@@ -315,7 +315,7 @@ describe("with one switch on", () => {
     expect(response.status).toBe(200);
     const answer = await body(response);
     expect(answer.data.results[0].agent).toMatchObject({ chain: "base", agent_id: "12", registry: "erc8004_base" });
-    expect(Object.keys(answer.data.results[0].flags)).toEqual(["first_seen", "ownership_changes", "revoked_feedback", "fleet"]);
+    expect(Object.keys(answer.data.results[0].flags)).toEqual(["first_seen", "ownership_changes", "revoked_feedback", "fleet", "registration_file"]);
     expect(answer.data.results[0].flags.revoked_feedback.present).toBeNull();
   });
 });

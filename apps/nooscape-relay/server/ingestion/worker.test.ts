@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
   runBscRegistrationFiles: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
   runSaidNames: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
   runChainNames: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
+  runRegistrationClaims: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
   recheckClaims: vi.fn(async () => ({ checked: 0, revoked: 0, unavailable: 0, stoppedBy: "done" as const })),
   runChainRatings: vi.fn(async (_options: { tickStartedAt: number }): Promise<unknown[]> => []),
   chainRatingsTooLate: vi.fn((_tickStartedAt: number, _now: number) => false),
@@ -53,6 +54,7 @@ vi.mock("../robinhoodNames", () => ({ runRobinhoodNames: mocks.runRobinhoodNames
 vi.mock("../bscRegistrationFiles", () => ({ runBscRegistrationFiles: mocks.runBscRegistrationFiles }));
 vi.mock("../saidNames", () => ({ runSaidNames: mocks.runSaidNames }));
 vi.mock("../chainNames", () => ({ runChainNames: mocks.runChainNames }));
+vi.mock("../registrationClaimsStep", () => ({ runRegistrationClaims: mocks.runRegistrationClaims }));
 vi.mock("../claims", () => ({ recheckClaims: mocks.recheckClaims }));
 vi.mock("../chainRatings", () => ({ runChainRatings: mocks.runChainRatings, chainRatingsTooLate: mocks.chainRatingsTooLate }));
 vi.mock("./runA2a", () => ({ runApprovedA2aSource: mocks.runApprovedA2aSource }));

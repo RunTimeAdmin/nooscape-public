@@ -209,7 +209,7 @@ describe("POST /api/v1/check, the request", () => {
 // ---------------------------------------------------------------- an agent
 
 describe("POST /api/v1/check for an agent", () => {
-  it("answers in the shape the document describes, with the evidence level, four flags and the sources, dated by when the check ran", async () => {
+  it("answers in the shape the document describes, with the evidence level, five flags and the sources, dated by when the check ran", async () => {
     await start(deps({ checkFacts: async () => ({ activityThroughBlock: 5_000_000, solana: null }) }));
     const response = await check(robinhood);
     expect(response.status).toBe(200);
@@ -225,7 +225,8 @@ describe("POST /api/v1/check for an agent", () => {
     const [result] = answer.data.results;
     expect(result.agent).toMatchObject({ chain: "robinhood", agent_id: "7", registry: "erc8004", nooscape_id: ID, name: "Alice Agent", registrant: WALLET, locator_host: "alice.example" });
     expect(result.evidence).toEqual({ layer: "acknowledged", level: null, label: null, read_at: null, statement: ACKNOWLEDGED_STATEMENT });
-    expect(Object.keys(result.flags)).toEqual(["first_seen", "ownership_changes", "revoked_feedback", "fleet"]);
+    expect(Object.keys(result.flags)).toEqual(["first_seen", "ownership_changes", "revoked_feedback", "fleet", "registration_file"]);
+    expect(result.flags.registration_file).toMatchObject({ present: null, file_status: "not_measured" });
     expect(result.sources.registry).toMatchObject({ kind: "registry", chain: "robinhood", key: ROBINHOOD_KEY, last_seen_at: "2026-10-18T12:00:00.000Z" });
     expect(result.sources.activity_through_block).toBe(5_000_000);
     expect(result.sources.ratings_measured_through_block).toBe(500);
@@ -319,8 +320,25 @@ describe("POST /api/v1/check with pay_to", () => {
       const answer = await body(response);
       expect(problems(schemaOf("CheckResponse"), answer), read.status).toEqual([]);
       // The address is given back in lower case, and the comparison does not depend on how either was written.
-      expect(answer.data.results[0].pay_to, read.status).toEqual({ address: PAYEE_LOWER, ...expected, basis: PAY_TO_BASIS });
+      expect(answer.data.results[0].pay_to, read.status).toEqual({ address: PAYEE_LOWER, burn_address: false, ...expected, basis: PAY_TO_BASIS });
     }
+  });
+
+  it("says when the address is the zero address or 0x...dEaD, whatever the registry holds and in any letter case", async () => {
+    const ZERO = "0x0000000000000000000000000000000000000000";
+    const DEAD = "0x000000000000000000000000000000000000dEaD";
+    const answers: WalletRead[] = [{ status: "none" }, { status: "held", wallet: OTHER_WALLET }, { status: "not_read", reason: WALLET_NOT_READ.chain }];
+    for (const read of answers) {
+      await start(holding(read));
+      for (const address of [ZERO, DEAD, DEAD.toUpperCase().replace("0X", "0x")]) {
+        const answer = await body(await check({ ...asked, pay_to: address }));
+        expect(problems(schemaOf("CheckResponse"), answer), read.status).toEqual([]);
+        expect(answer.data.results[0].pay_to, `${read.status} ${address}`).toMatchObject({ address: address.toLowerCase(), burn_address: true });
+      }
+    }
+    // A zero answer from the registry means it holds none, so a zero pay_to is never a match.
+    await start(holding({ status: "none" }));
+    expect((await body(await check({ ...asked, pay_to: ZERO }))).data.results[0].pay_to.outcome).toBe("no_agent_wallet");
   });
 
   it("reads the registry once, for the agent's own chain and id, and only when the request carries pay_to and names an agent that is listed", async () => {
@@ -638,7 +656,7 @@ describe("what the check is held to", () => {
     expect(api.slice(api.indexOf('router.post("/check"'), api.indexOf('router.get("/agents/:chain/:id/history"'))).not.toMatch(/\.(insert|update|delete)\(|writeFile|fetch\(/);
   });
 
-  it("says the same tier, and the same four flags, in the code, the document and the pages", async () => {
+  it("says the same tier, and the same five flags, in the code, the document and the pages", async () => {
     const { API_V1_SPEC } = await import("./apiV1Spec");
     const read = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8");
     const post = (API_V1_SPEC.paths["/api/v1/check"] as { post: { description: string } }).post;
@@ -646,7 +664,7 @@ describe("what the check is held to", () => {
     const developer = read("../client/src/pages/DeveloperApi.tsx");
     expect(developer).toContain('path="/api/v1/check"');
     expect(developer).toContain("Pro key");
-    for (const flag of ["first_seen", "ownership_changes", "revoked_feedback", "fleet"]) {
+    for (const flag of ["first_seen", "ownership_changes", "revoked_feedback", "fleet", "registration_file"]) {
       expect(developer, flag).toContain(flag);
       expect(Object.keys((API_V1_SPEC.components.schemas.CheckResult.properties.flags.properties as Record<string, unknown>)), flag).toContain(flag);
     }

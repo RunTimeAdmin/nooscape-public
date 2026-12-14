@@ -67,7 +67,7 @@ const CHECK_BODY_SCHEMA = {
 };
 
 /**
- * The shape of the check's answer, abridged: the subject, and for each listing the evidence level and the four flags with whether each is
+ * The shape of the check's answer, abridged: the subject, and for each listing the evidence level and the five flags with whether each is
  * present (true, false, or null for not measured). A real answer also carries the dates, the sources, the basis of each flag and the
  * statement; apiV1Spec.ts has all of it, and a test holds every key here to that document.
  */
@@ -77,7 +77,7 @@ export const CHECK_OUTPUT_EXAMPLE = {
     results: [
       {
         evidence: { level: "checked_unproven" },
-        flags: { first_seen: { present: false }, ownership_changes: { present: false }, revoked_feedback: { present: null }, fleet: { present: false } },
+        flags: { first_seen: { present: false }, ownership_changes: { present: false }, revoked_feedback: { present: null }, fleet: { present: false }, registration_file: { present: false } },
       },
     ],
   },

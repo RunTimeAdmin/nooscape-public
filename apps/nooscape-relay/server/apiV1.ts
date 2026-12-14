@@ -368,7 +368,7 @@ function usageAnswer(record: ApiKeyRecord, report: UsageReport, now: Date): Reco
   };
 }
 
-/** One listing's check: who it is, the evidence level, the four flags and the sources they were read from. */
+/** One listing's check: who it is, the evidence level, the five flags and the sources they were read from. */
 function checkResult(chain: ApiChain, externalKey: string, entry: Entry, facts: CheckFlagsInput["facts"], now: Date) {
   const read = (entry as { registrationRead?: { checked: boolean; readAt: Date | string | null } | null }).registrationRead ?? null;
   const ratings = (entry as { ratings?: { measuredThroughBlock: number | null } | null }).ratings ?? null;

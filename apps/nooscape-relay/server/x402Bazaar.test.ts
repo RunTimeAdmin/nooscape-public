@@ -26,7 +26,7 @@ describe("the check's block", () => {
               results: [
                 {
                   evidence: { level: "checked_unproven" },
-                  flags: { first_seen: { present: false }, ownership_changes: { present: false }, revoked_feedback: { present: null }, fleet: { present: false } },
+                  flags: { first_seen: { present: false }, ownership_changes: { present: false }, revoked_feedback: { present: null }, fleet: { present: false }, registration_file: { present: false } },
                 },
               ],
             },

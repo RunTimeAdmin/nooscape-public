@@ -442,6 +442,20 @@
       "when": 1795654800000,
       "tag": "0062_robinhood_ratings_scheduled_flip",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "5",
+      "when": 1796841627334,
+      "tag": "0063_registration_claims",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "5",
+      "when": 1796841687334,
+      "tag": "0064_registration_claims_collation",
+      "breakpoints": true
     }
   ]
 }
