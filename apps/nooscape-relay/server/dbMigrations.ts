@@ -139,6 +139,28 @@ export function migrationLockName(databaseUrl: string): string {
 }
 
 /**
+ * Sets the database's default collation to that of agent_directory_entries.externalKey when they differ, and says what it did.
+ *
+ * On production the default (utf8mb4_general_ci) differed from every table imported at the move to the VPS (utf8mb4_unicode_ci), so
+ * a table created without naming a collation could not be joined to the older ones (0063 did that; 0064 repaired that table). This
+ * runs before the pending files, so a new table takes the collation of the tables it joins. It reads the collation where it runs, so
+ * a fresh MySQL 8 database keeps its own. It is not a migration file because MySQL will not run ALTER DATABASE as a prepared
+ * statement. ALTER DATABASE changes only the default for tables created later; no table is touched. With no entries table yet (a
+ * build from nothing, where every table takes the same default) it does nothing.
+ */
+export async function alignDatabaseCollation(connection: { query: (sql: string, values?: unknown[]) => Promise<unknown> }): Promise<{ from: string; to: string } | null> {
+  const [rows] = (await connection.query(
+    "SELECT s.`DEFAULT_COLLATION_NAME` AS current, (SELECT c.`COLLATION_NAME` FROM information_schema.`COLUMNS` c WHERE c.`TABLE_SCHEMA` = s.`SCHEMA_NAME` AND c.`TABLE_NAME` = 'agent_directory_entries' AND c.`COLUMN_NAME` = 'externalKey') AS wanted, s.`SCHEMA_NAME` AS name FROM information_schema.`SCHEMATA` s WHERE s.`SCHEMA_NAME` = DATABASE()"
+  )) as [Array<{ current: string | null; wanted: string | null; name: string | null }>, unknown];
+  const row = rows?.[0];
+  if (!row?.wanted || !row.current || !row.name || row.wanted === row.current) return null;
+  // Both names come from the server's own catalogue; they are checked anyway, since they are written into the statement.
+  if (!/^utf8mb4_[a-z0-9_]+$/.test(row.wanted) || /`/.test(row.name)) throw new Error(`Refusing to set the database collation to "${row.wanted}".`);
+  await connection.query(`ALTER DATABASE \`${row.name}\` CHARACTER SET utf8mb4 COLLATE ${row.wanted}`);
+  return { from: row.current, to: row.wanted };
+}
+
+/**
  * Applies every migration above the recorded baseline, in ascending version
  * order, each inside its own statement sequence followed by a bookkeeping
  * insert. Returns the file names applied this boot (empty when current).
@@ -229,6 +251,8 @@ export async function applyPendingMigrations(
     if (!fresh && options.bootstrapEmpty) {
       console.log(`[Migrations] ${BOOTSTRAP_ENV} is set, but this database already has tables, so it changed nothing. Unset it.`);
     }
+    const aligned = await alignDatabaseCollation(connection);
+    if (aligned) console.log(`[Migrations] Set the database's default collation from ${aligned.from} to ${aligned.to}, the collation of the tables it holds.`);
     const appliedNames: string[] = [];
     for (const file of files) {
       if (applied.has(file.version)) continue;

@@ -10,7 +10,7 @@ export const agentsExportFiles = (date: string) => ({ data: `${AGENTS_DATASET}-$
 
 export const EXPORT_KEEP_DAYS = 30;
 
-const EXPORT_FILE = /^agents-(\d{4}-\d{2}-\d{2})\.(jsonl\.gz|manifest\.json|jsonl\.gz\.part)$/;
+const EXPORT_FILE = /^agents-(\d{4}-\d{2}-\d{2})\.(jsonl\.gz|manifest\.json|jsonl\.gz\.part|manifest\.json\.part)$/;
 
 /** The UTC day of a moment, as YYYY-MM-DD. */
 export const utcDay = (when: Date) => when.toISOString().slice(0, 10);
@@ -33,7 +33,7 @@ export function expiredExportFiles(names: readonly string[], today: string, keep
     const match = EXPORT_FILE.exec(name);
     if (!match) return false;
     const [, day, kind] = match;
-    return day! < oldest || (kind === "jsonl.gz.part" && day !== today);
+    return day! < oldest || (kind!.endsWith(".part") && day !== today);
   });
   // "agents-YYYY-MM-DD" is the first 17 characters; within a day the manifest goes first.
   const order = (name: string) => `${name.slice(0, 17)} ${name.endsWith(".manifest.json") ? 0 : 1} ${name}`;

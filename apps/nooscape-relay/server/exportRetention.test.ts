@@ -30,7 +30,9 @@ describe("the export's retention", () => {
       "agents-2026-11-01.jsonl.gz",
       "agents-2026-11-01.manifest.json",
       "agents-2026-11-15.jsonl.gz.part",
+      "agents-2026-11-15.manifest.json.part",
       "agents-2026-11-30.jsonl.gz.part",
+      "agents-2026-11-30.manifest.json.part",
       "agents-2026-11-30.jsonl.gz",
       "README.txt",
       "agents-2026-10-01.csv",
@@ -42,6 +44,7 @@ describe("the export's retention", () => {
       "agents-2026-10-31.manifest.json",
       "agents-2026-10-31.jsonl.gz",
       "agents-2026-11-15.jsonl.gz.part",
+      "agents-2026-11-15.manifest.json.part",
     ]);
   });
 

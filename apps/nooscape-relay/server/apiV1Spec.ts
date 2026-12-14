@@ -587,8 +587,8 @@ const flagBase = {
 
 const checkFlags = {
   type: "object",
-  description: "Four dated facts. None is a verdict and none is weighed into a score.",
-  required: ["first_seen", "ownership_changes", "revoked_feedback", "fleet"],
+  description: "Five dated facts. None is a verdict and none is weighed into a score.",
+  required: ["first_seen", "ownership_changes", "revoked_feedback", "fleet", "registration_file"],
   additionalProperties: false,
   properties: {
     first_seen: {
@@ -633,6 +633,25 @@ const checkFlags = {
         same_name_others: nullable("integer", { description: "The other listings that share this agent's name, whoever registered them. It does not show common ownership." }),
       },
     },
+    registration_file: {
+      type: "object",
+      description:
+        "What the agent's registration file said when Nooscape last read it, set beside the registry. present is true when the file gives another agent's id for this registry and not this one's, or names a wallet the registry does not hold; a file that does not mention this registry is not counted. Read on Gnosis, Monad, Arc, Celo, Ethereum and Base.",
+      required: ["present", "file_status", "names_other_agent", "other_agent_ids", "unfilled_id", "file_wallets", "wallets_not_held", "registry_wallet", "file_read_at", "registry_read_at", "basis"],
+      additionalProperties: false,
+      properties: {
+        ...flagBase,
+        file_status: { enum: ["read", "not_registration", "gone", "failed", "not_read", "not_measured"], description: "read: the file was read. not_registration: the link held something else. gone: the link leads to no file Nooscape can read. failed: a read failed and is tried again. not_read: not read yet. not_measured: a chain whose files are not read." },
+        names_other_agent: nullable("boolean", { description: "The file gives one or more agent ids for this registry, and this agent's is not among them." }),
+        other_agent_ids: { type: "array", items: { type: "string" }, description: "The ids the file gives for this registry other than this agent's." },
+        unfilled_id: nullable("boolean", { description: "The file names this registry but leaves the agent id empty, as a template does before it is filled in. Not counted in present." }),
+        file_wallets: { type: "array", items: { type: "string" }, description: "The wallets the file names, in lower case, up to four." },
+        wallets_not_held: nullable("boolean", { description: "The file names a wallet and the registry holds another, or none. null when the file names no wallet or the registry was not read." }),
+        registry_wallet: nullable("string", { description: "The wallet the registry held for the agent when it was read." }),
+        file_read_at: nullableDateTime,
+        registry_read_at: nullableDateTime,
+      },
+    },
   },
 };
 
@@ -674,10 +693,15 @@ const checkResult = {
       type: "object",
       description:
         "Only when the request carried pay_to: that address set against the wallet the agent's registry returned for getAgentWallet when the check ran. A read that was not made is not_read, and is never taken for a registry that holds none.",
-      required: ["address", "outcome", "agent_wallet", "read_at", "reason", "basis"],
+      required: ["address", "burn_address", "outcome", "agent_wallet", "read_at", "reason", "basis"],
       additionalProperties: false,
       properties: {
         address: { type: "string", description: "The address that was asked about, in lower case." },
+        burn_address: {
+          type: "boolean",
+          description:
+            "true when the address is the zero address or 0x000000000000000000000000000000000000dead, which tokens are sent to in order to destroy them: no one is known to hold a key for either, so a payment made to one reaches no one. Given whatever the registry holds, and when it was not read.",
+        },
         outcome: {
           enum: ["matches_agent_wallet", "differs_from_agent_wallet", "no_agent_wallet", "not_read"],
           description:
@@ -1207,7 +1231,7 @@ export const API_V1_SPEC = {
         operationId: "check",
         summary: "Pre-flight facts for an agent, a wallet or an endpoint URL.",
         description:
-          "Needs a Pro key, or a payment for the call (x402): with no key the answer is 402 with the price, and a request that carries a payment is answered like one that carries a Pro key. A payment is charged only for an answer that was built and delivered. Give exactly one of agent, wallet or url. For each listing: the evidence level, four dated flags (first seen, ownership changes, revoked feedback share, fleet size) and the sources they were read from. Facts only: there is no score and no verdict, and a flag that is present is a fact to weigh and not a finding. A wallet or a url answers for the listings it matches exactly, newest first, up to 10. Nothing is fetched from the endpoint. An agent may also carry pay_to, an address that is set against the wallet the agent's registry holds: the result then has a pay_to block that says whether they match, differ or the registry holds none, and that is one read of the agent's chain made when the request is made. The request counts once against the key's limits.",
+          "Needs a Pro key, or a payment for the call (x402): with no key the answer is 402 with the price, and a request that carries a payment is answered like one that carries a Pro key. A payment is charged only for an answer that was built and delivered. Give exactly one of agent, wallet or url. For each listing: the evidence level, five dated flags (first seen, ownership changes, revoked feedback share, fleet size, registration file) and the sources they were read from. Facts only: there is no score and no verdict, and a flag that is present is a fact to weigh and not a finding. A wallet or a url answers for the listings it matches exactly, newest first, up to 10. Nothing is fetched from the endpoint. An agent may also carry pay_to, an address that is set against the wallet the agent's registry holds: the result then has a pay_to block that says whether they match, differ or the registry holds none, and that is one read of the agent's chain made when the request is made. The request counts once against the key's limits.",
         security: [{ bearerAuth: [] }, {}],
         parameters: [payParameter],
         requestBody: { required: true, content: { "application/json": { schema: ref("CheckRequest") } } },

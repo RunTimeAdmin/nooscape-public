@@ -4,7 +4,7 @@
 
 ## What it is
 
-Before your system pays an agent, routes a call to it or lets a user hire it, you can ask what the public agent registries record about it. Give an agent (a chain and an id), a wallet that registered agents, or an endpoint address. The answer lists each matching listing with four dated flags and the sources they were read from. Every fact carries the date or block it was read at. There is no score and no verdict: your policy decides what a fact means for your decision.
+Before your system pays an agent, routes a call to it or lets a user hire it, you can ask what the public agent registries record about it. Give an agent (a chain and an id), a wallet that registered agents, or an endpoint address. The answer lists each matching listing with five dated flags and the sources they were read from. Every fact carries the date or block it was read at. There is no score and no verdict: your policy decides what a fact means for your decision.
 
 | Flag | What it says |
 |---|---|
@@ -12,6 +12,7 @@ Before your system pays an agent, routes a call to it or lets a user hire it, yo
 | `ownership_changes` | Changes of hands that the registry's transfers record, apart from platform hand-outs just after a mint. |
 | `revoked_feedback` | Ratings recorded against the agent, how many the rater later revoked, and the share. Robinhood Chain only. |
 | `fleet` | How many listings one wallet registered, and how many others share the agent's host or name. |
+| `registration_file` | What the agent's registration file said when Nooscape last read it: present when it gives another agent's id for this registry and not this one's, or names a wallet the registry does not hold. Gnosis, Monad, Arc, Celo, Ethereum and Base. |
 
 Each flag has `present` (`true`, `false`, or `null` when it is not measured for this agent, which is not the same as none) and a `basis` that says what it rests on and what it does not mean.
 

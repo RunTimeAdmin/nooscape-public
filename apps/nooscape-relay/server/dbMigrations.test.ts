@@ -1,7 +1,7 @@
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { afterAll, describe, expect, it, vi } from "vitest";
-import { applyPendingMigrations, collectMigrationFiles, MANUAL_MIGRATIONS, migrationLockName, parseMigrationVersion, splitMigrationStatements } from "./dbMigrations";
+import { alignDatabaseCollation, applyPendingMigrations, collectMigrationFiles, MANUAL_MIGRATIONS, migrationLockName, parseMigrationVersion, splitMigrationStatements } from "./dbMigrations";
 
 interface JournalEntry {
   idx: number;
@@ -151,18 +151,19 @@ describe("applyPendingMigrations", () => {
     expect(captured.every(entry => !entry.sql.includes("baseline_never_runs"))).toBe(true);
     // Sequence after the applied-set read: the count of the database's tables (an
     // empty database is told from one built by hand), the baseline stamp insert,
-    // 0015's two statements in order, its bookkeeping insert, then 0016 and its insert.
+    // the collation check, 0015's two statements in order, its bookkeeping insert, then 0016 and its insert.
     const sqlSequence = captured.map(entry => entry.sql.replace(/\s+/g, " ").trim());
     expect(sqlSequence[2]).toContain("information_schema.tables");
     expect(sqlSequence[3]).toContain("INSERT IGNORE");
     expect(sqlSequence[3]).toContain("nooscape_schema_migrations");
-    expect(sqlSequence[4]).toContain("ALTER TABLE `t1` ADD `col` int");
-    expect(sqlSequence[5]).toContain("UPDATE `t1` SET `col` = 1");
-    expect(sqlSequence[6]).toContain("INSERT");
-    expect(captured[6].params).toEqual([15, "0015_a.sql"]);
-    expect(sqlSequence[7]).toContain("CREATE INDEX `t1_col_idx`");
-    expect(sqlSequence[8]).toContain("INSERT");
-    expect(captured[8].params).toEqual([16, "0016_b.sql"]);
+    expect(sqlSequence[4]).toContain("DEFAULT_COLLATION_NAME");
+    expect(sqlSequence[5]).toContain("ALTER TABLE `t1` ADD `col` int");
+    expect(sqlSequence[6]).toContain("UPDATE `t1` SET `col` = 1");
+    expect(sqlSequence[7]).toContain("INSERT");
+    expect(captured[7].params).toEqual([15, "0015_a.sql"]);
+    expect(sqlSequence[8]).toContain("CREATE INDEX `t1_col_idx`");
+    expect(sqlSequence[9]).toContain("INSERT");
+    expect(captured[9].params).toEqual([16, "0016_b.sql"]);
     expect(connectionEnded).toBe(true);
   });
 
@@ -171,8 +172,8 @@ describe("applyPendingMigrations", () => {
     const applied = await applyPendingMigrations("mysql://test:test@localhost:3306/nooscape_test", mainFixtureDir);
 
     expect(applied).toEqual([]);
-    // Only the table check and the applied-set read ran.
-    expect(captured.length).toBe(2);
+    // Only the table check, the applied-set read and the collation check ran.
+    expect(captured.length).toBe(3);
     expect(connectionEnded).toBe(true);
   });
 
@@ -278,7 +279,7 @@ describe("building a database from nothing", () => {
     try {
       await inFolder(async dir => {
         expect(await applyPendingMigrations(url, dir, 60, { bootstrapEmpty: true })).toEqual([]);
-        expect(captured.length).toBe(2);
+        expect(captured.length).toBe(3);
       });
       expect(log.mock.calls.map(call => String(call[0])).join("\n")).toContain("Unset it");
     } finally {
@@ -663,5 +664,37 @@ describe("migration journal parity", () => {
       expect(snapshot.prevId, `snapshot for ${entry.tag} does not chain to its predecessor`).toBe(previousId);
       previousId = snapshot.id;
     }
+  });
+});
+
+describe("alignDatabaseCollation", () => {
+  const connectionAnswering = (row: { current: string | null; wanted: string | null; name: string | null } | undefined) => {
+    const sent: string[] = [];
+    return {
+      sent,
+      query: async (sql: string) => {
+        sent.push(sql);
+        return [row ? [row] : [], []];
+      },
+    };
+  };
+
+  it("sets the database's default to the entries' collation when they differ, and says so", async () => {
+    const connection = connectionAnswering({ current: "utf8mb4_general_ci", wanted: "utf8mb4_unicode_ci", name: "nooscape" });
+    expect(await alignDatabaseCollation(connection)).toEqual({ from: "utf8mb4_general_ci", to: "utf8mb4_unicode_ci" });
+    expect(connection.sent[1]).toBe("ALTER DATABASE `nooscape` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+  });
+
+  it("does nothing when they match, or when there is no entries table yet", async () => {
+    for (const row of [{ current: "utf8mb4_unicode_ci", wanted: "utf8mb4_unicode_ci", name: "nooscape" }, { current: "utf8mb4_general_ci", wanted: null, name: "nooscape" }, undefined]) {
+      const connection = connectionAnswering(row);
+      expect(await alignDatabaseCollation(connection)).toBeNull();
+      expect(connection.sent).toHaveLength(1);
+    }
+  });
+
+  it("refuses a name it would not write into the statement", async () => {
+    await expect(alignDatabaseCollation(connectionAnswering({ current: "utf8mb4_general_ci", wanted: "latin1; DROP", name: "nooscape" }))).rejects.toThrow("Refusing");
+    await expect(alignDatabaseCollation(connectionAnswering({ current: "utf8mb4_general_ci", wanted: "utf8mb4_bin", name: "a`b" }))).rejects.toThrow("Refusing");
   });
 });

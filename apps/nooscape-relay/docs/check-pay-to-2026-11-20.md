@@ -15,6 +15,7 @@ Nooscape reads `getAgentWallet(agentId)` on the agent's own ERC-8004 identity re
 | Field | What it holds |
 |---|---|
 | `address` | The address asked about, in lower case. |
+| `burn_address` | `true` when the address is the zero address or `0x000000000000000000000000000000000000dead`, which tokens are sent to in order to destroy them. No one is known to hold a key for either, so a payment made to one reaches no one. It is given whatever the registry holds, and when it was not read. Added 2026-12-09. |
 | `outcome` | `matches_agent_wallet`, `differs_from_agent_wallet`, `no_agent_wallet` or `not_read`. |
 | `agent_wallet` | The wallet the registry holds, in lower case. `null` when it holds none, and when it was not read. |
 | `read_at` | When the check ran, or `null` when the registry was not read. |

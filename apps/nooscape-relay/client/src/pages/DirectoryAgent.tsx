@@ -12,6 +12,7 @@ import { checkSentence, formatWhen, type AgentCheck } from "@/lib/checkText";
 import { directoryProtocolLabel, lookalikeLine } from "@/lib/directoryProtocols";
 import { PIN_TITLE, pinSentence } from "@/lib/pinText";
 import { registrationReadLine, type RegistrationRead } from "@/lib/registrationReadText";
+import { REGISTRATION_FILE_TITLE, registrationFileLine, type RegistrationFile } from "@/lib/registrationFileText";
 import {
   acknowledgedExplanation,
   chainActivityEventLabel,
@@ -194,6 +195,9 @@ type AcknowledgedEntry = {
   // A BNB entry only: whether Nooscape has read its registration, and when (docs/approvals/2026-10-18-bnb-checked-unproven.md).
   // Absent for every other protocol, and null when the read cannot be answered, in which case the page says nothing.
   registrationRead?: RegistrationRead | null;
+  // On the six chains whose registration files Nooscape reads: what the file claims, beside the registry (the registration_file flag of /check).
+  // Absent on any other chain, and null when it cannot be read, in which case the page says nothing.
+  registrationFile?: RegistrationFile | null;
   // An operator pin on this entry's registration (migration 0056; docs/pin-disclosure-2026-11-05.md): the entry is listed because the operator
   // decided so. Absent or null when the listing rules list it, and when the pins cannot be read.
   pin?: { pinnedAt: Date; note: string | null } | null;
@@ -245,6 +249,17 @@ function RegistrationReadPart({ read }: { read: RegistrationRead }) {
     <Part label="Registration read">
       <p className="text-sm font-medium text-ns-ink">{line.title}</p>
       <p className={note}>{line.body}</p>
+    </Part>
+  );
+}
+
+/** What the agent's registration file claims, beside the registry, in the words of the check's flag. Nothing before the file is read. */
+function RegistrationFilePart({ file }: { file: RegistrationFile }) {
+  const line = registrationFileLine(file, file.file_read_at ? formatWhen(file.file_read_at) : "", file.registry_read_at ? formatWhen(file.registry_read_at) : "");
+  if (!line) return null;
+  return (
+    <Part label={REGISTRATION_FILE_TITLE}>
+      <p className={note}>{line}</p>
     </Part>
   );
 }
@@ -433,6 +448,7 @@ export default function DirectoryAgent() {
                       </Part>
                     )}
                     {entry.registrationRead && <RegistrationReadPart read={entry.registrationRead} />}
+                    {entry.registrationFile && <RegistrationFilePart file={entry.registrationFile} />}
                     <Part label="Why this page is sparse">
                       <p className={note}>{acknowledgedExplanation}</p>
                       <p className={mono}>entry {entry.id}</p>

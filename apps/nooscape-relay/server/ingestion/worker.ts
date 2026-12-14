@@ -3,6 +3,7 @@ import { runBscClustering } from "../bscClusteringRun";
 import { runBscRaters } from "../bscRatersRun";
 import { runBscRegistrationFiles } from "../bscRegistrationFiles";
 import { runChainNames } from "../chainNames";
+import { runRegistrationClaims } from "../registrationClaimsStep";
 import { chainRatingsTooLate, runChainRatings } from "../chainRatings";
 import { recheckClaims } from "../claims";
 import { runRobinhoodNames } from "../robinhoodNames";
@@ -125,6 +126,17 @@ const runChainNamesStep = (tickStartedAt: number) =>
   bestEffort("nooscape_chain_names_failed", "Unknown chain names error", async () => skippedIfLate("chain_names", await runChainNames({ tickStartedAt }), tickStartedAt));
 
 /**
+ * Best-effort, after the chain names for the same reasons: the claims step reads the registration file of a listed entry on the same six
+ * chains and keeps what it claims for the chain (the ids it gives for the registry, the wallets it names), with the wallet the registry
+ * holds (docs/approvals/2026-12-09-registration-claims.md). It reads the chain's own node and asks other people's hosts, so it runs only on
+ * a tick that claimed sources, takes the small chains first, and never throws; with its table missing it does nothing.
+ */
+const runRegistrationClaimsStep = (tickStartedAt: number) =>
+  bestEffort("nooscape_registration_claims_failed", "Unknown registration claims error", async () =>
+    skippedIfLate("registration_claims", await runRegistrationClaims({ tickStartedAt }), tickStartedAt)
+  );
+
+/**
  * Best-effort, after the SAID names for the same reasons: the ratings step counts the NewFeedback and FeedbackRevoked events of the reputation
  * registry of each chain the identity pass reads beyond BNB Chain, so that the chain's "Ratings recorded" figure is a count and not "not
  * measured" (docs/extra-chain-ratings-2026-10-21.md). It reads the chain, so it runs only on a tick that claimed sources, at most once in 30
@@ -174,6 +186,7 @@ export async function runRateLimitedIngestionTick(): Promise<WorkerTickResult> {
     await runBscRegistrationFilesStep(tickStartedAt);
     await runSaidNamesStep(tickStartedAt);
     await runChainNamesStep(tickStartedAt);
+    await runRegistrationClaimsStep(tickStartedAt);
     await runChainRatingsStep(tickStartedAt);
     await runClaimRecheckStep();
   }

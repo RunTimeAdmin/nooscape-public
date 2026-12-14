@@ -274,6 +274,9 @@ export async function writeAgentsExport(options: { dir: string; date: string; no
     },
   };
   await rename(partPath, dataPath);
-  await writeFile(join(options.dir, names.manifest),`${JSON.stringify(manifest, null, 2)}\n`);
+  // The manifest goes in by a rename too, so a reader never finds one half written: a day is offered once its manifest is there.
+  const manifestPath = join(options.dir, names.manifest);
+  await writeFile(`${manifestPath}.part`, `${JSON.stringify(manifest, null, 2)}\n`);
+  await rename(`${manifestPath}.part`, manifestPath);
   return manifest;
 }

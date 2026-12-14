@@ -9,6 +9,7 @@ import { POLITE_DEFAULT_GAP_MS, POLITE_MAX_CONCURRENCY } from "./politeFetch";
 import { FILES_INTERVAL_MS, FILES_MAX_PER_HOST, FILES_MAX_PER_RUN } from "./bscRegistrationFiles";
 import { NAMES_INTERVAL_MS, NAMES_MAX_PER_HOST, NAMES_MAX_PER_RUN } from "./robinhoodNames";
 import { SAID_NAMES_INTERVAL_MS, SAID_NAMES_MAX_PER_HOST, SAID_NAMES_MAX_PER_RUN } from "./saidNames";
+import { CLAIM_CHAINS, CLAIMS_MAX_PER_HOST, CLAIMS_MAX_PER_RUN, CLAIMS_REREAD_AFTER_MS } from "./registrationClaimsStep";
 import { parseRobots, robotsAllows, ROBOTS_MAX_BYTES } from "./robots";
 import { CHECKER_USER_AGENT, SAFE_FETCH_MAX_BODY_BYTES, SAFE_FETCH_MAX_REDIRECTS, SAFE_FETCH_TIMEOUT_MS } from "./safeFetch";
 
@@ -25,7 +26,7 @@ const app = read("../client/src/App.tsx");
 const shell = read("../client/index.html");
 const sitemap = read("../client/public/sitemap.xml");
 const stripComments = (text: string) => text.replace(/\/\*[\s\S]*?\*\//g, " ").replace(/(^|[^:])\/\/.*$/gm, "$1");
-const NUMBER_WORDS: Record<number, string> = { 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 16: "sixteen", 20: "twenty", 30: "thirty" };
+const NUMBER_WORDS: Record<number, string> = { 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 16: "sixteen", 20: "twenty", 30: "thirty", 32: "thirty-two" };
 
 describe("the address", () => {
   it("is a route the app draws and the server answers 200 for", () => {
@@ -195,6 +196,15 @@ describe("what it says about itself", () => {
     expect(step).toContain(".set({ displayName: name, sourceSignalNote:");
     // Nothing of a file is kept but its name.
     expect(step).toContain('resolvedName: status === "resolved" ? name : null');
+  });
+
+  it("says what the registration claims read, how many and how often, and the step keeps that pace", () => {
+    expect(page).toContain("The registration claims read the registration file of an agent listed on Gnosis, Monad, Arc, Celo, Ethereum or Base, the smaller chains first");
+    expect(page).toContain(`They read at most ${NUMBER_WORDS[CLAIMS_MAX_PER_RUN]} files in one run, at most ${NUMBER_WORDS[CLAIMS_MAX_PER_HOST]} of them from one host name`);
+    expect(page).toContain(`run at most every ${NUMBER_WORDS[NAMES_INTERVAL_MS / 60_000]} minutes, and read a file again after ${NUMBER_WORDS[CLAIMS_REREAD_AFTER_MS / (24 * 60 * 60 * 1000)]} days.`);
+    expect(CLAIM_CHAINS.map(chain => chain.chainLabel)).toEqual(["Gnosis", "Monad", "Arc", "Celo", "Ethereum", "Base"]);
+    const step = read("./registrationClaimsStep.ts");
+    for (const name of ["NAMES_INTERVAL_MS", "NAMES_TICK_LIMIT_MS", "createRegistrationFileReader", "backoffMs: []", "readTokenUrisFromChain"]) expect(step, name).toContain(name);
   });
 
   it("says it reads the card behind a SAID identity's link for its name, how many and how often, and the step does what the page says", () => {
