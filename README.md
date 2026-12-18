@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <b>Look up any AI agent and see what the evidence shows.</b>
+  <b>Look up any AI agent and see what the evidence shows: dated facts from the registries of nine chains, and never a score.</b>
 </p>
 
 <p align="center">
@@ -29,6 +29,32 @@
 
 Nooscape™ is a public atlas of AI agents. It reads the public agent registries on **Robinhood Chain, BNB Chain, Solana, Ethereum, Base, Arc, Monad, Gnosis and Celo**, keeps what it read together with the date or block it was read at, and shows it as facts. Anyone can look an agent up, see where each fact came from, and decide for themselves.
 
+On 14 December 2026 the atlas listed 68,847 agents from the chain registries (Robinhood Chain 26,980, Solana 18,466, Base 9,508, BNB Chain 7,146, Ethereum 5,254, Celo 691, Arc 605, Monad 150, Gnosis 47), out of many more registrations recorded, and 302 records were reviewed with signed evidence kept. The live figures are on the [home page](https://nooscape.si) and in the [API](https://nooscape.si/api/v1).
+
+Before you pay an agent, the pre-flight check says whether the address you are about to pay is the wallet that agent's own ERC-8004 registry entry holds. Nooscape reads `getAgentWallet` on the registry when the check runs, on all eight EVM chains. The registry often holds no wallet for an agent, or one that is not the owner's: of 100 registered agents sampled on each chain on 20 November 2026, 91 on Base and 98 on Arc held no wallet at all, and 72 on Celo held a wallet that was not the owner's ([the record](apps/nooscape-relay/docs/check-pay-to-2026-11-20.md)).
+
+```bash
+curl -X POST https://nooscape.si/api/v1/check \
+  -H "content-type: application/json" \
+  -d '{"agent":{"chain":"robinhood","id":"7"},"pay_to":"0xAbCdEf0123456789aBcDeF0123456789abcdef01"}'
+```
+
+```json
+"pay_to": {
+  "address": "0xabcdef0123456789abcdef0123456789abcdef01",
+  "burn_address": false,
+  "outcome": "differs_from_agent_wallet",
+  "agent_wallet": "0x3333333333333333333333333333333333333333",
+  "read_at": "2026-10-19T03:00:00.000Z",
+  "reason": null,
+  "basis": "The address you gave, compared with the wallet that the agent's registry returned for getAgentWallet when the check ran. ..."
+}
+```
+
+<sub>That block is what `payToResult` in `server/apiCheck.ts` returns for the addresses in `server/apiCheck.test.ts`, with the basis cut short. Test data, not a live reading.</sub>
+
+The check costs $0.01 a call in USDC over [x402](https://x402.org), with no account, or comes with a Pro key. Without either it answers 402 with the terms and charges nothing. Lookups, search and the daily export are free.
+
 It states facts and never a verdict.
 
 - **Acknowledged is not reviewed.** Most records are listed only: a source saw the agent. A few are reviewed, with signed evidence kept.
@@ -36,7 +62,9 @@ It states facts and never a verdict.
 - **Payment changes nothing.** A key, a payment or a claim never changes a record, a tier or an evidence level.
 - **Every answer says when it was read and where from.**
 
-On 14 December 2026 the atlas listed 68,847 agents from the chain registries (Robinhood Chain 26,980, Solana 18,466, Base 9,508, BNB Chain 7,146, Ethereum 5,254, Celo 691, Arc 605, Monad 150, Gnosis 47), out of many more registrations recorded, and 302 records were reviewed with signed evidence kept. The live figures are on the [home page](https://nooscape.si) and in the [API](https://nooscape.si/api/v1).
+```bash
+curl https://nooscape.si/api/v1/agents/arc/1    # one agent, no key needed
+```
 
 ## See it
 
