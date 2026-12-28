@@ -1,3 +1,4 @@
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { readFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { fileURLToPath } from "node:url";
@@ -267,6 +268,62 @@ describe("POST /api/v1/check for an agent", () => {
     expect(problems(schemaOf("CheckResponse"), answer)).toEqual([]);
     expect(answer.data.results[0].flags.ownership_changes.present).toBeNull();
     expect(answer.data.results[0].sources.activity_through_block).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------- the signature
+
+describe("POST /api/v1/check, the signed answer", () => {
+  const signatureHolds = (answer: Record<string, any>) =>
+    verify(null, Buffer.from(answer.signed_payload), createPublicKey(answer.signature.public_key_pem), Buffer.from(answer.signature.value, "base64"));
+  const unsigned = (answer: Record<string, any>) => {
+    const { signed_payload: _text, signature: _signature, ...rest } = answer;
+    return rest;
+  };
+
+  it("signs the answer with Ed25519: signed_payload is the rest of the answer, word for word, and its digest and key are given", async () => {
+    await start(deps({ chainsLastPass: async () => ({ robinhood: "2026-10-19T02:45:00.000Z" }) }));
+    const answer = await body(await check(robinhood));
+    expect(problems(schemaOf("CheckResponse"), answer)).toEqual([]);
+    expect(JSON.parse(answer.signed_payload)).toEqual(unsigned(answer));
+    expect(answer.signature).toMatchObject({ algorithm: "Ed25519", key_list: "https://nooscape.si/.well-known/nooscape-keys.json" });
+    expect(answer.signature.key_id).toEqual(expect.any(String));
+    expect(answer.signature.payload_sha256).toBe(createHash("sha256").update(answer.signed_payload).digest("hex"));
+    expect(signatureHolds(answer)).toBe(true);
+    expect(signatureHolds({ ...answer, signed_payload: answer.signed_payload.replace("Alice Agent", "Bob Agent") })).toBe(false);
+  });
+
+  it("dates each result by when its chain's registry was last read to the end, and reads that once for the whole answer", async () => {
+    let reads = 0;
+    await start(deps({ chainsLastPass: async () => (reads++, { robinhood: "2026-10-19T02:45:00.000Z" }) }));
+    const answer = await body(await check(robinhood));
+    expect(answer.data.results[0].sources.registry_last_pass_at).toBe("2026-10-19T02:45:00.000Z");
+    expect(reads).toBe(1);
+  });
+
+  it("says null for the last read when it cannot be read or is not set up, and still answers, signed", async () => {
+    for (const chainsLastPass of [async () => { throw new Error("the sources table is down"); }, undefined, async () => ({})]) {
+      await start(deps({ chainsLastPass }));
+      const response = await check(robinhood);
+      expect(response.status).toBe(200);
+      const answer = await body(response);
+      expect(problems(schemaOf("CheckResponse"), answer)).toEqual([]);
+      expect(answer.data.results[0].sources.registry_last_pass_at).toBeNull();
+      expect(signatureHolds(answer)).toBe(true);
+    }
+  });
+
+  it("signs the pay_to block with the rest, and signs an answer for a wallet with no listings", async () => {
+    await start(deps({ agentWallet: async (): Promise<WalletRead> => ({ status: "held", wallet: WALLET }) }));
+    const withPayTo = await body(await check({ ...robinhood, pay_to: WALLET }));
+    expect(JSON.parse(withPayTo.signed_payload).data.results[0].pay_to).toEqual(withPayTo.data.results[0].pay_to);
+    expect(signatureHolds(withPayTo)).toBe(true);
+
+    await start(deps());
+    const empty = await body(await check({ wallet: WALLET }));
+    expect(problems(schemaOf("CheckResponse"), empty)).toEqual([]);
+    expect(empty.data.results).toEqual([]);
+    expect(signatureHolds(empty)).toBe(true);
   });
 });
 
@@ -631,7 +688,10 @@ describe("what the check is held to", () => {
         getEntry: async () => entry({ related: { sameWallet: 9, sameName: 3, sameHost: 4 }, activity: { mintBlock: 1, secondaryTransferCount: 5, handoutCount: 1, uriUpdateCount: 0, events: [] }, ratings: { measuredThroughBlock: 5, totalEvents: 0, ratingCount: 10, activeRatingCount: 4, revokedCount: 6, responseCount: 0, events: [] } }),
       })
     );
-    const text = JSON.stringify(await body(await check(robinhood))).replace(CHECK_STATEMENT, "").replace(ACKNOWLEDGED_STATEMENT, "");
+    // signed_payload is the rest of the answer word for word, so the rest is what is scanned, once.
+    const { signed_payload: signed, signature: _signature, ...answer } = await body(await check(robinhood));
+    expect(JSON.parse(signed)).toEqual(answer);
+    const text = JSON.stringify(answer).replace(CHECK_STATEMENT, "").replace(ACKNOWLEDGED_STATEMENT, "");
     expect(text).not.toMatch(/\b(safe|unsafe|trusted|trustworthy|untrusted|certified|endorsed|secure|risk|risky|suspicious|scam|malicious|legit|score|grade|rank|verdict|warning|red flag)\b/i);
     expect(text).not.toMatch(/[\u2013\u2014]/);
     // The one sentence exempt from that scan is pinned word for word, so it cannot grow a verdict of its own.
