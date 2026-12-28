@@ -556,9 +556,13 @@ describe("the routes", () => {
     expect(reads).toEqual(["ac1dd8e3-2278-40e6-9e09-2b102f5504dc"]);
   });
 
-  it("lets a reviewed record be indexed, and keeps an address with no agent behind it out of search", async () => {
+  it("lets a reviewed record and an entry of the search set be indexed, and keeps an address with no agent behind it out of search", async () => {
     facts = async () => ({ name: "Passkeys", reviewed: true, chain: null });
     expect(tag((await get("/agents/agent-8623-f7867ea086")).body, /<meta name="robots"[^>]*>/)).toContain(`content="${INDEXED}"`);
+    facts = async () => ({ name: "AgentBadge", reviewed: false, chain: "Base", searchable: true });
+    const listing = (await get("/agents/listing")).body;
+    expect(tag(listing, /<meta name="robots"[^>]*>/)).toContain(`content="${INDEXED}"`);
+    expect(tag(flat(listing), /<meta name="description"[^>]*>/)).toContain("Acknowledged is not reviewed");
     facts = async () => null;
     const none = await get("/agents/nobody");
     expect(none.status).toBe(404);

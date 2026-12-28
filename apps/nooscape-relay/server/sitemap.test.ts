@@ -119,7 +119,7 @@ describe("the pages behind a switch that the sitemap lists", () => {
 describe("the lists the server adds", () => {
   const make = (over: Partial<SitemapDeps> = {}) => {
     const clock = { now: 1_000_000 };
-    const reads = { agents: 0, catches: 0 };
+    const reads = { agents: 0, catches: 0, listings: 0 };
     const deps: SitemapDeps = {
       readAgentIds: async () => {
         reads.agents += 1;
@@ -129,6 +129,10 @@ describe("the lists the server adds", () => {
         reads.catches += 1;
         return ["2026-10-17", "2026-10-15"];
       },
+      readListingIds: async () => {
+        reads.listings += 1;
+        return ["d-listing", "c-listing"];
+      },
       now: () => clock.now,
       ...over,
     };
@@ -137,9 +141,9 @@ describe("the lists the server adds", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("lists the catch days as they were given, newest first, then the reviewed records in a fixed order", async () => {
+  it("lists the catch days as they were given, newest first, then the reviewed records and the entries let into search, each in a fixed order", async () => {
     const { urls } = make();
-    expect(await urls()).toEqual([`${SITE_ORIGIN}/catch/2026-10-17`, `${SITE_ORIGIN}/catch/2026-10-15`, `${SITE_ORIGIN}/agents/a-agent`, `${SITE_ORIGIN}/agents/b-agent`]);
+    expect(await urls()).toEqual([`${SITE_ORIGIN}/catch/2026-10-17`, `${SITE_ORIGIN}/catch/2026-10-15`, `${SITE_ORIGIN}/agents/a-agent`, `${SITE_ORIGIN}/agents/b-agent`, `${SITE_ORIGIN}/agents/c-listing`, `${SITE_ORIGIN}/agents/d-listing`]);
   });
 
   it("reads each list once in ten minutes, and again after that", async () => {
@@ -148,10 +152,10 @@ describe("the lists the server adds", () => {
     await urls();
     clock.now += SITEMAP_CACHE_MS - 1;
     await urls();
-    expect(reads).toEqual({ agents: 1, catches: 1 });
+    expect(reads).toEqual({ agents: 1, catches: 1, listings: 1 });
     clock.now += 2;
     await urls();
-    expect(reads).toEqual({ agents: 2, catches: 2 });
+    expect(reads).toEqual({ agents: 2, catches: 2, listings: 2 });
   });
 
   it("keeps the last list it read when a read fails, tries again after a minute, and says so once", async () => {
@@ -188,6 +192,9 @@ describe("the lists the server adds", () => {
       readCatchDates: async () => {
         throw new Error("database down");
       },
+      readListingIds: async () => {
+        throw new Error("database down");
+      },
     });
     await expect(urls()).resolves.toEqual([]);
     expect(String(warn.mock.calls[0]![0])).toContain("sending none");
@@ -217,7 +224,7 @@ describe("GET /sitemap.xml", () => {
     fs.writeFileSync(path.join(dist, "sitemap.xml"), STATIC_FILE);
     const app = express();
     // A fresh route for each request would hide the cache; one route, as the server mounts it, and a clock that does not move.
-    app.use(sitemapRoute(dist, { readAgentIds: () => agents(), readCatchDates: () => catches(), now: () => 5 }));
+    app.use(sitemapRoute(dist, { readAgentIds: () => agents(), readCatchDates: () => catches(), readListingIds: async () => [], now: () => 5 }));
     app.use((_req, res) => {
       res.status(200).send("FALLBACK");
     });
@@ -305,7 +312,7 @@ describe("GET /sitemap.xml when the database cannot be read", () => {
       throw new Error("database down");
     };
     const app = express();
-    app.use(sitemapRoute(dist, { readAgentIds: down, readCatchDates: down, now: () => 5 }));
+    app.use(sitemapRoute(dist, { readAgentIds: down, readCatchDates: down, readListingIds: down, now: () => 5 }));
     const server = await new Promise<Server>(resolve => {
       const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
     });
@@ -322,7 +329,7 @@ describe("GET /sitemap.xml when the database cannot be read", () => {
   it("leaves the request to the static handler and the fallback when there is no file of fixed pages", async () => {
     const dist = fs.mkdtempSync(path.join(os.tmpdir(), "sitemap-none-"));
     const app = express();
-    app.use(sitemapRoute(dist, { readAgentIds: async () => [], readCatchDates: async () => [], now: () => 5 }));
+    app.use(sitemapRoute(dist, { readAgentIds: async () => [], readCatchDates: async () => [], readListingIds: async () => [], now: () => 5 }));
     app.use((_req, res) => {
       res.status(200).send("FALLBACK");
     });
@@ -374,9 +381,11 @@ describe("how it is mounted and found", () => {
     expect(vite.indexOf("app.use(sitemapRoute(distPath));")).toBeLessThan(vite.indexOf("app.use(express.static(distPath));"));
   });
 
-  it("lists the reviewed records that are served, and never the directory's entries", () => {
+  it("lists the reviewed records that are served, and of the directory's entries only the set the page heads read too", () => {
     const source = read("sitemap.ts");
     expect(source).toContain("(await listLiveAtlasRecords()).map(record => record.agentId)");
+    expect(source).toContain("Array.from(await searchListings())");
+    expect(read("routeHead.ts")).toContain("searchable: (await searchListings()).has(id)");
     expect(source).not.toMatch(/agentDirectoryEntries|searchAgentDirectory|listAgentDirectory/);
   });
 

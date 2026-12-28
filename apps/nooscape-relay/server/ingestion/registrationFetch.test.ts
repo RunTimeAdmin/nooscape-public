@@ -83,6 +83,32 @@ describe("ipfsGatewayUrl", () => {
   it("refuses a CID-less ipfs link", () => {
     expect(ipfsGatewayUrl("ipfs://")).toBeNull();
   });
+
+  it("refuses a link whose dot segments climb out of its own CID on the gateway", () => {
+    process.env[ENV_KEY] = "https://gw.example.org/ipfs/";
+    for (const uri of [
+      `ipfs://${CID_V1}/..`,
+      `ipfs://${CID_V1}/../../api/v0/id`,
+      `ipfs://${CID_V1}/../${CID_V0}/card.json`,
+      `ipfs://${CID_V1}/%2e%2e/%2E%2E/admin`,
+      `ipfs://${CID_V1}/..\\..\\admin`,
+      `ipfs://${CID_V1}/.%2e/x`,
+      `ipfs://${CID_V1}/%2f..%2f..%2fadmin`,
+      `ipfs://${CID_V1}%2f..%2f..%2fadmin`,
+      `ipfs://${CID_V1}/..%2F..%2Fadmin`,
+      `ipfs://${CID_V1}/..%5c..%5Cadmin`,
+      `ipfs://${CID_V1}/%2e%2e%2f${CID_V0}`,
+    ]) {
+      expect(ipfsGatewayUrl(uri), uri).toBeNull();
+    }
+  });
+
+  it("keeps every link that stays inside its CID exactly as it was", () => {
+    process.env[ENV_KEY] = "https://gw.example.org/ipfs/";
+    for (const rest of ["", "/card.json", "/meta/1.json", "?filename=a.json", "#top", "/a/../card.json", "/a%2fb.json", "/a%2f..%2fcard.json", "?next=%2f..%2f.."]) {
+      expect(ipfsGatewayUrl(`ipfs://${CID_V1}${rest}`), rest).toBe(`https://gw.example.org/ipfs/${CID_V1}${rest}`);
+    }
+  });
 });
 
 describe("ipfsLinkHasCid", () => {
@@ -126,6 +152,13 @@ describe("resolveRegistrationName", () => {
       expect(await resolveRegistrationName(uri, "ipfs", { fetcher }), uri).toEqual({ status: "resolved", name: "Some Name" });
     }
     expect(calls).toHaveLength(4);
+  });
+
+  it("settles an ipfs link that climbs out of its CID as no_name, without asking the gateway", async () => {
+    process.env.NOOSCAPE_IPFS_GATEWAY = "https://gw.example.org/ipfs/";
+    const { fetcher, calls } = fetcherGiving(answer(200, nameJson("never read")));
+    expect(await resolveRegistrationName(`ipfs://${CID_V1}/../../api/v0/id`, "ipfs", { fetcher })).toEqual({ status: "no_name" });
+    expect(calls).toHaveLength(0);
   });
 
   it("settles an ipfs link with no CID in it as no_name, without asking anyone and without a failed try", async () => {

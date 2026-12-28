@@ -8,6 +8,7 @@ import { isCircuitOpenError } from "./dbBreaker";
 import { listLiveAtlasRecords, readAgentDirectoryHeadFacts } from "./db";
 import { isClientRoutePath } from "./clientRoutes";
 import { sanitizePublicText } from "./publicText";
+import { searchListings } from "./searchListings";
 
 /**
  * The head of every page the app routes, for a crawler that runs no script (the one behind a post on X, a chat's link
@@ -23,8 +24,8 @@ import { sanitizePublicText } from "./publicText";
  * - The fixed pages come from the table below. A test fails when a route is added to the client without a line here.
  * - /agents/:id reads the agent's name (a reviewed record, or an entry of the directory) through a short cache, so a
  *   crawler that fetches many ids does not read the database each time. Reviewed records may be indexed. An acknowledged
- *   entry may not (`noindex, follow`): it is one of a quarter of a million thin pages, acknowledged and never reviewed, and
- *   the sitemap has never listed them. An address with no agent behind it is kept out of search too.
+ *   entry may not (`noindex, follow`), being one of many thin pages, acknowledged and never reviewed, unless it is in the
+ *   small set of server/searchListings.ts, which the sitemap lists too. An address with no agent behind it is kept out of search too.
  * - The homepage keeps the shell's own head, which is right for it. A path the app cannot route is the fallback's, with
  *   its real 404. An id with no agent behind it is a 404 too, with the same shell (the page says so).
  * - If the agent cannot be read the answer is 503 with Retry-After, because the server cannot tell which it is. Before,
@@ -250,8 +251,8 @@ const metaOf = (pathname: string, head: Head): PageMeta => ({
   ...(head.image ? { image: { url: `${SITE_ORIGIN}/${head.image.file}`, alt: head.image.alt } } : {}),
 });
 
-/** What the head says about an agent: its name, whether it is a reviewed record, and the chain it is on when it is on one. */
-export type AgentHeadFacts = { name: string; reviewed: boolean; chain: string | null };
+/** What the head says about an agent: its name, whether it is a reviewed record, the chain it is on when it is on one, and whether an entry that is not reviewed may be indexed. */
+export type AgentHeadFacts = { name: string; reviewed: boolean; chain: string | null; searchable?: boolean };
 
 export function agentMeta(id: string, facts: AgentHeadFacts | null): PageMeta {
   const url = `${SITE_ORIGIN}/agents/${encodeURIComponent(id)}`;
@@ -261,7 +262,7 @@ export function agentMeta(id: string, facts: AgentHeadFacts | null): PageMeta {
   const description = facts.reviewed
     ? `${facts.name} is a reviewed record in the Nooscape directory, with the evidence it was read from kept and signed. A tier is a level of evidence, not a score.`
     : `${facts.name} is an acknowledged entry in the Nooscape directory${facts.chain ? `, registered on ${facts.chain}` : ""}. Acknowledged is not reviewed, and never an endorsement.`;
-  return { title: `${facts.name} | Nooscape`, heading: facts.name, description, url, robots: facts.reviewed ? INDEXED : NOT_INDEXED };
+  return { title: `${facts.name} | Nooscape`, heading: facts.name, description, url, robots: facts.reviewed || facts.searchable ? INDEXED : NOT_INDEXED };
 }
 
 type RouteHeadDeps = { readAgent: (id: string) => Promise<AgentHeadFacts | null> };
@@ -315,7 +316,7 @@ const liveRecordNames = cachedLiveRecords(() => listLiveAtlasRecords());
 async function readAgentFromDatabase(id: string): Promise<AgentHeadFacts | null> {
   if (id.length <= ENTRY_ID_MAX_CHARS) {
     const entry = await readAgentDirectoryHeadFacts(id);
-    if (entry) return { name: cleanName(entry.displayName), reviewed: false, chain: chainLabelOf(entry.protocol) };
+    if (entry) return { name: cleanName(entry.displayName), reviewed: false, chain: chainLabelOf(entry.protocol), searchable: (await searchListings()).has(id) };
   }
   const name = (await liveRecordNames()).get(id);
   return name === undefined ? null : { name: cleanName(name), reviewed: true, chain: null };

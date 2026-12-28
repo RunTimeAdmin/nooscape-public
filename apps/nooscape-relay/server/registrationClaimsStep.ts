@@ -14,6 +14,7 @@ import {
   CLAIMS_MULTICALL_READS,
   encodeAgentWalletMulticall,
   inlineRegistrationText,
+  parseDeclared,
   parseRegistrationClaims,
   pickClaimReads,
   type ChainWallet,
@@ -37,7 +38,8 @@ import { stepIntervalGateMs } from "./stepInterval";
  *     at most `maxPerRun` a run and at most `maxPerHost` from one web host, one at a time, until the time is up.
  *  4. The wallet. For the files that name a wallet, `getAgentWallet` in Multicall3 calls of 16 at the latest block.
  *
- * Nothing but the claims is kept from a file, and nothing here makes them a score or a verdict. The step never throws, asks the database
+ * Nothing is kept from a file but the claims and what it says about its own agent (its description, services and x402 support, cleaned and
+ * cut: `parseDeclared`), and nothing here makes them a score or a verdict. The step never throws, asks the database
  * before it asks anyone, and a failure is one log line; with the table missing it does nothing and says nothing.
  */
 
@@ -212,7 +214,7 @@ async function readChain(
 ): Promise<Tally> {
   const tally: Tally = { due: due.length, read: 0, notRegistration: 0, gone: 0, failed: 0, walletsRead: 0, stoppedBy: null, chainRead: null };
   const at = new Date(started);
-  const base = (entry: (typeof due)[number]): Row => ({ sourceId: source.id, externalKey: entry.externalKey, uriHash: entry.uriHash!, status: "failed", attempts: 0, lastAttemptAt: at });
+  const base = (entry: (typeof due)[number]): Row => ({ sourceId: source.id, externalKey: entry.externalKey, uriHash: entry.uriHash!, status: "failed", attempts: 0, lastAttemptAt: at, declared: null });
   // A try that gave nothing counts toward the limit only when the last row was a failure too; a new link starts again from one.
   const triesAfter = (entry: (typeof due)[number]) => (entry.status === "failed" ? (entry.attempts ?? 0) : 0) + 1;
   const rows: Row[] = [];
@@ -291,6 +293,7 @@ async function readChain(
       chainWalletStatus: null,
       chainWallet: null,
       chainReadAt: null,
+      declared: JSON.stringify(parseDeclared(text)),
     };
     rowOf.set(key, row);
     rows.push(row);

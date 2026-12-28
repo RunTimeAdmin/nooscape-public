@@ -3,7 +3,7 @@ import { arcClaimsOn, baseClaimsOn, celoClaimsOn, ethereumClaimsOn, gnosisClaims
 import { InfoPage, headingClass, linkClass, listClass, textClass } from "@/components/InfoPage";
 import { REPLY_WITHIN, SECURITY_EMAIL, TRUST_EMAIL } from "@/lib/contacts";
 
-/** Arc's claims are on in this build: the page says so in one more sentence, and its date is the day that sentence was written. Base's, Ethereum's, Monad's, Gnosis's and Celo's are each one more, the same way. */
+/** Arc's claims are on in this build: the page says so in one more sentence. Base's, Ethereum's, Monad's, Gnosis's and Celo's are each one more, the same way. */
 const ARC_CLAIMS = arcClaimsOn(import.meta.env.VITE_FEATURES);
 const BASE_CLAIMS = baseClaimsOn(import.meta.env.VITE_FEATURES);
 const ETHEREUM_CLAIMS = ethereumClaimsOn(import.meta.env.VITE_FEATURES);
@@ -20,7 +20,7 @@ const CELO_CLAIMS = celoClaimsOn(import.meta.env.VITE_FEATURES);
  */
 export default function Privacy() {
   return (
-    <InfoPage title="Privacy" eyebrow="What we keep" heading="Privacy" changed={CELO_CLAIMS ? "20 November 2026" : GNOSIS_CLAIMS ? "6 November 2026" : MONAD_CLAIMS ? "1 November 2026" : BASE_CLAIMS || ETHEREUM_CLAIMS ? "28 October 2026" : ARC_CLAIMS ? "20 October 2026" : "19 October 2026"}>
+    <InfoPage title="Privacy" eyebrow="What we keep" heading="Privacy" changed="16 December 2026">
       <p className={textClass}>
         This page says what Nooscape keeps about the people who visit it, and what it publishes about wallets and registries. It describes the site as it is on the date above, and it changes when the site does.
       </p>
@@ -38,7 +38,7 @@ export default function Privacy() {
         <ul className={listClass}>
           <li>There are no accounts. You do not need to sign in to read anything, and Nooscape does not ask you for a name or an email address, except to make an API key (see the section When you get an API key). The owner of an agent can choose to claim it by signing a message with their wallet (see the section When you claim an agent).</li>
           <li>What you type into the search box, and any evidence packet you paste into the verifier, is sent to our server to answer you. Nooscape does not store it.</li>
-          <li>Cookies: Nooscape sets none for visitors. The content delivery network of our host sets one, named hcdn, for as long as your visit lasts. Nooscape does not read it.</li>
+          <li>Cookies: Nooscape sets none for visitors.</li>
           <li>Your browser: if you switch the owl off or change the theme, that choice is saved in your browser&rsquo;s local storage. It stays on your device and is not sent to us. Nothing else is saved there.</li>
           <li>
             Visit counts: Nooscape uses Umami Cloud (cloud.umami.is). Its script runs on every page and sends your page views to Umami, which receives your address and browser details as any server does. <a href="https://umami.is/privacy" rel="noopener noreferrer" className={linkClass}>Umami&rsquo;s privacy policy</a> says what it keeps. Nooscape reads the totals Umami reports.

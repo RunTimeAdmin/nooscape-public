@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { API_TIER_NAMES, API_TIERS, ApiKeyError, ApiMeter, hashApiKey, isApiTier, KEY_PATTERN, KEY_PREFIX_LENGTH, mailboxOf, newApiKey, normalizeEmail, utcDay, type UsageRow, type UsageStore } from "./apiKeys";
+import { API_V1_RATE_LIMIT } from "./apiV1";
 
 /**
  * The key module without a database (docs/data-access-2026-10-19.md, stage D2): what a key looks like and what is stored of it, which
@@ -61,15 +62,29 @@ describe("the mailbox the key limit counts", () => {
 });
 
 describe("the tiers", () => {
-  it("are free, builder and pro, with a day's allowance and a minute's that only grow, and the free ones the spec names", () => {
+  it("are free, builder and pro, with a minute's allowance that grows and a day's that never shrinks", () => {
     expect([...API_TIER_NAMES]).toEqual(["free", "builder", "pro"]);
-    expect(API_TIERS.free).toMatchObject({ perMinute: 60, perDay: 1_000 });
+    expect(API_TIERS.free).toMatchObject({ perMinute: 60, perDay: 50_000 });
     expect(API_TIERS.builder.perDay).toBe(50_000);
     expect(API_TIERS.pro.perDay).toBe(500_000);
     expect(API_TIERS.builder.perMinute).toBeGreaterThan(API_TIERS.free.perMinute);
     expect(API_TIERS.pro.perMinute).toBeGreaterThan(API_TIERS.builder.perMinute);
     expect(isApiTier("pro")).toBe(true);
     for (const text of ["", "enterprise", "Free", "admin"]) expect(isApiTier(text), text).toBe(false);
+  });
+
+  it("never allow a key less than a caller with no key gets, in a minute or in a day", () => {
+    const { requests, windowMs } = API_V1_RATE_LIMIT;
+    for (const tier of API_TIER_NAMES) {
+      expect(API_TIERS[tier].perMinute, tier).toBeGreaterThanOrEqual((requests * 60_000) / windowMs);
+      expect(API_TIERS[tier].perDay, tier).toBeGreaterThanOrEqual((requests * 86_400_000) / windowMs);
+    }
+  });
+
+  it("are stated in the published spec's own description as the code has them", () => {
+    const { perMinute, perDay } = API_TIERS.free;
+    const spec = readFileSync(fileURLToPath(new URL("./apiV1Spec.ts", import.meta.url)), "utf8");
+    expect(spec).toContain(`A free key raises that to ${perMinute} a minute, up to ${perDay.toLocaleString("en-US")} a day,`);
   });
 
   it("have no field that could buy a different answer: a tier is a rate and a quota and nothing else", () => {

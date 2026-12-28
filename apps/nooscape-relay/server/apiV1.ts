@@ -33,6 +33,7 @@ import { listRelayKeys } from "./evidence";
 import { agentsExportFiles } from "./exportRetention";
 import { evidencePacketSchema } from "./evidencePacketSchema";
 import { clientKeyFrom, consumeRateLimit, peekRateLimit, retryAfterSeconds } from "./rateLimit";
+import { registrationFileFlag, selfDeclared, type RegistrationFileFlag, type SelfDeclared } from "./registrationClaims";
 import { railsOf, takesContractWallets, usdOf, type Rail, type Reply, type X402Config, type X402Endpoint } from "./x402";
 import { sharedPaymentService, type PayContext, type PaymentService } from "./x402Service";
 import { appRouter } from "./routers";
@@ -241,6 +242,8 @@ function agentData(chain: ApiChain, externalKey: string, entry: Entry, claim: Cl
   const activity = (entry as { activity?: { mintBlock: number | null; secondaryTransferCount: number | null; handoutCount: number | null; uriUpdateCount: number | null } | null }).activity ?? null;
   const ratings = (entry as { ratings?: { measuredThroughBlock: number | null; ratingCount: number; activeRatingCount: number; revokedCount: number; responseCount: number; truncated: boolean } | null }).ratings ?? null;
   const twin = (entry as { twin?: { entryId: string; displayName: string; protocol: string; linkedProtocol: string; metadataKey: string; linkedExternalKey: string } | null }).twin ?? null;
+  const file = (entry as { registrationFile?: RegistrationFileFlag | null }).registrationFile;
+  const declared = (entry as { selfDeclared?: SelfDeclared | null }).selfDeclared;
   const pin = (entry as { pin?: { pinnedAt: Date | string; note: string | null } | null }).pin ?? null;
   return {
     chain,
@@ -264,6 +267,9 @@ function agentData(chain: ApiChain, externalKey: string, entry: Entry, claim: Cl
       ? { measured_through_block: ratings.measuredThroughBlock, rating_count: ratings.ratingCount, active_rating_count: ratings.activeRatingCount, revoked_count: ratings.revokedCount, response_count: ratings.responseCount, truncated: ratings.truncated }
       : null,
     twin: twin ? { nooscape_id: twin.entryId, name: twin.displayName, registry: twin.protocol, linked_registry: twin.linkedProtocol, metadata_key: twin.metadataKey, linked_key: twin.linkedExternalKey } : null,
+    // A chain whose files are not read has no such field and says so; null is a section that could not be read just now.
+    registration_file: file === undefined ? registrationFileFlag(chain, "", undefined) : file,
+    self_declared: declared === undefined ? selfDeclared(chain, undefined) : declared,
     claim: claimBody(claim),
   };
 }

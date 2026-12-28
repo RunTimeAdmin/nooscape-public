@@ -86,6 +86,8 @@ describe("what the privacy page says about the browser and the network, held to 
 
   it("says Nooscape sets no cookie for visitors only while the one place that sets a cookie is the operator's login", () => {
     expect(privacy).toContain("Nooscape sets none for visitors");
+    // The cookie of the old host's network. The site left that host on 6 November 2026, and no page of it sets a cookie now.
+    expect(privacy).not.toContain("hcdn");
     // A call that sets or clears a cookie on a response. safeFetch.ts only drops Set-Cookie from the pages it fetches, which sets nothing.
     const setters = serverSources.filter(({ text }) => /\bres\.(cookie|clearCookie)\(|\.(set|setHeader|append)\(\s*["']set-cookie["']/i.test(text)).map(({ file }) => file);
     expect(setters).toEqual(["operatorAuth.ts"]);
@@ -163,9 +165,8 @@ describe("what the privacy and terms pages say about claiming an agent, held to 
   it("says in one more sentence, only while Arc's claims are on in the build, that the owner of an agent on Arc can claim it the same way", () => {
     expect(privacy).toContain('const ARC_CLAIMS = arcClaimsOn(import.meta.env.VITE_FEATURES);');
     expect(privacy).toContain('{ARC_CLAIMS && " The owner of an agent on the Arc registry can claim it in the same way."}');
-    // The sentence that has always been there is as it was, and the date on the page changes only with the new sentence.
+    // The sentence that has always been there is as it was.
     expect(privacy).toContain("The owner of an agent on the Robinhood Chain or BNB Smart Chain registry can claim it by signing one message with their wallet.");
-    expect(privacy).toContain('ARC_CLAIMS ? "20 October 2026" : "19 October 2026"');
     const chains = read(join(app, "server", "ingestion", "erc8004Chains.ts"));
     expect(chains).toContain('label: "Arc"');
     // The claim code and the page ask the same question: Arc is on and its claims are on.
@@ -190,8 +191,8 @@ describe("what the privacy and terms pages say about claiming an agent, held to 
     expect(privacy).toContain('{MONAD_CLAIMS && " The owner of an agent on the Monad registry can claim it in the same way."}');
     expect(privacy).toContain('{GNOSIS_CLAIMS && " The owner of an agent on the Gnosis registry can claim it in the same way."}');
     expect(privacy).toContain('{CELO_CLAIMS && " The owner of an agent on the Celo registry can claim it in the same way."}');
-    // The date on the page is the day the newest sentence was written, and the older dates are kept for the older builds.
-    expect(privacy).toContain('changed={CELO_CLAIMS ? "20 November 2026" : GNOSIS_CLAIMS ? "6 November 2026" : MONAD_CLAIMS ? "1 November 2026" : BASE_CLAIMS || ETHEREUM_CLAIMS ? "28 October 2026" : ARC_CLAIMS ? "20 October 2026" : "19 October 2026"}');
+    // The date on the page is the day its newest wording was written. That wording is in every build, so the date is too.
+    expect(privacy).toContain('changed="16 December 2026"');
     const chains = read(join(app, "server", "ingestion", "erc8004Chains.ts"));
     expect(chains).toContain('label: "Base"');
     expect(chains).toContain('label: "Ethereum"');
@@ -474,6 +475,13 @@ describe("what the privacy and terms pages say about API keys, held to the code"
     expect(terms).toContain("do not make keys to get around a limit");
     expect(terms).toContain("It does not change what Nooscape says about any agent, and nothing you pay buys a listing, a tier or an evidence level.");
     expect(flow).toContain("payment never changes a record, a tier or an evidence level");
+  });
+
+  it("asks for the Terms' age and for agreement to them before a key is made, in a box that starts unticked, and the server refuses a call without it", () => {
+    expect(page("Terms")).toContain("You must be 18 or older to use Nooscape.");
+    expect(keysPage).toContain("I am 18 or older and I agree to the");
+    expect(keysPage).toContain("const [agreed, setAgreed] = useState(false);");
+    expect(read(join(app, "server", "routers", "apiKeys.ts"))).toContain("agreed: z.literal(true)");
   });
 
   it("has the keys page routed, headed and known to the server", () => {

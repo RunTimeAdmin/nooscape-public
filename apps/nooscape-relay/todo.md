@@ -5,8 +5,8 @@ Sorted on 2026-12-09. One line for each thing still open. The full record of eve
 ## To build
 
 - [ ] A weekly page and share card, "This week in agent registries", built from the census data: new agents per chain, the largest single-wallet fleets, the mismatches found.
-- [ ] Listed agents with a real name and a link in the sitemap, not the 302 reviewed records alone.
 - [ ] `pay_to` follow-ups: the owner read (the draft ERC-8478's `owner-only`), a read budget of its own, and `pay_to` in the x402 listing's input schema, `examples/preflight-policy.ts` and `nooscape-mcp` [195].
+- [ ] The x402 payee record (`docs/approvals/2026-12-16-x402-seller-payees.md`): 30 days after its deploy, count the hosts watched and the real changes. Fewer than about 50 hosts, or mostly noise: remove the step. Otherwise ask the operator about stage 3, the fact on `/check`.
 - [ ] The rest of `/developers` in plain words; its deeper sections still use the internal terms [172].
 - [ ] `verify-live` renders no page, so a page that crashes on a new answer shape passes it, and it does not call the chains endpoint [76, 141].
 - [ ] The Today block on the Solana census report (three registries), and a history of the blocks [190].
@@ -36,7 +36,7 @@ These archive items still read as open but have not been looked at since. Each i
 
 ## Guardrails
 
-- No arbitrary public fetch URLs: a source needs an approved hostname boundary, and the informational checks and the name reads ask only addresses that an approved source's reviewed records or registrations name, through the shared safe fetch, within the limits in the 2026-10-15 decision record.
+- No arbitrary public fetch URLs: a source needs an approved hostname boundary, and the informational checks and the name reads ask only addresses that an approved source's reviewed records or registrations name (and, on the host of a listed on-chain agent, its x402 file and at most three paid addresses that file lists), through the shared safe fetch, within the limits in the 2026-10-15 decision record.
 - Fetches are bounded, parse only metadata, and never execute discovered agent tools.
 - Raw payloads use content-addressed immutable object references; the relational database stores provenance, hashes, and normalized projections.
 - A record does not become publicly trusted solely because it was discovered.

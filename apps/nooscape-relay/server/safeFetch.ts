@@ -41,6 +41,9 @@ export const SAFE_FETCH_MAX_BODY_CEILING = 256 * 1024;
 const MAX_URL_LENGTH = 2048;
 const MAX_HEADER_COUNT = 64;
 const MAX_HEADER_VALUE = 1024;
+/** x402 version 2 puts the payment terms of a 402 in this header, base64 JSON that a cut would spoil: Nooscape's own is about 3.9 KB. */
+const PAYMENT_HEADER = "payment-required";
+const MAX_PAYMENT_HEADER_VALUE = 8 * 1024;
 const MAX_RESPONSE_HEADER_BYTES = 16 * 1024;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 /** The most a POST may send. */
@@ -110,7 +113,7 @@ export type SafeFetchResult =
       /** Where the last hop went. */
       url: string;
       status: number;
-      /** Lower-case names, the first value of each, cut at 1 KiB. Cookies are left out. */
+      /** Lower-case names, the first value of each, cut at 1 KiB (`payment-required` at 8 KiB). Cookies are left out. */
       headers: Record<string, string>;
       body: Buffer;
       /** The host sent more than `maxBodyBytes`; `body` and `bodySha256` cover the part that was read. */
@@ -241,7 +244,7 @@ function pickHeaders(raw: IncomingHttpHeaders): Record<string, string> {
     const lower = name.toLowerCase();
     if (value === undefined || DROPPED_HEADERS.has(lower)) continue;
     // A Location is kept one character past what a URL may be, so one that is too long is refused and not followed cut short.
-    kept[lower] = (Array.isArray(value) ? value.join(", ") : String(value)).slice(0, lower === "location" ? MAX_URL_LENGTH + 1 : MAX_HEADER_VALUE);
+    kept[lower] = (Array.isArray(value) ? value.join(", ") : String(value)).slice(0, lower === "location" ? MAX_URL_LENGTH + 1 : lower === PAYMENT_HEADER ? MAX_PAYMENT_HEADER_VALUE : MAX_HEADER_VALUE);
   }
   return kept;
 }

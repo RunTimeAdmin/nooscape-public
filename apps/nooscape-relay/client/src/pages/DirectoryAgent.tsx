@@ -506,7 +506,7 @@ export default function DirectoryAgent() {
                     <Facts>
                       <Fact label="Locator host">
                         {entry.locatorHost ? (
-                          <a className="inline-flex min-h-11 items-center gap-1.5 underline decoration-ns-radar/50 underline-offset-4 transition hover:decoration-ns-radar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ns-radar" href={`https://${entry.locatorHost}`} target="_blank" rel="noreferrer noopener">{entry.locatorHost}<ExternalLink size={14} aria-hidden="true" /></a>
+                          <a className="inline-flex min-h-11 items-center gap-1.5 underline decoration-ns-radar/50 underline-offset-4 transition hover:decoration-ns-radar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ns-radar" href={`https://${entry.locatorHost}`} target="_blank" rel="noreferrer noopener nofollow ugc">{entry.locatorHost}<ExternalLink size={14} aria-hidden="true" /></a>
                         ) : (
                           "no locator"
                         )}

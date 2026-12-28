@@ -102,7 +102,7 @@ describe.skipIf(!dbReachable)("API keys against a real database", { timeout: 120
     expect((await get("/api/v1")).status).toBe(200);
 
     await expect(keys.createApiKey({ email: "dev@example.com", clientKey: "203.0.113.1" })).rejects.toMatchObject({ code: "UNAVAILABLE" });
-    await expect(caller().apiKeys.create({ email: "dev@example.com" })).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: "API keys are not available right now." });
+    await expect(caller().apiKeys.create({ email: "dev@example.com", agreed: true })).rejects.toMatchObject({ code: "PRECONDITION_FAILED", message: "API keys are not available right now." });
   });
 
   // ---------------------------------------------------------------- the migration file
@@ -267,15 +267,20 @@ describe.skipIf(!dbReachable)("API keys against a real database", { timeout: 120
   // ---------------------------------------------------------------- the router
 
   it("makes a free key through the sign-up and never lets the caller choose a tier, and ends a key through the router", async () => {
-    const made = await caller("198.51.100.20").apiKeys.create({ email: "router@example.com" });
+    const made = await caller("198.51.100.20").apiKeys.create({ email: "router@example.com", agreed: true });
     expect(made).toMatchObject({ tier: "free" });
     expect(made.key).toMatch(keys.KEY_PATTERN);
-    await expect(caller("198.51.100.21").apiKeys.create({ email: "router2@example.com", tier: "pro" } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
-    await expect(caller("198.51.100.21").apiKeys.create({ email: "nope" })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "That is not an email address." });
+    await expect(caller("198.51.100.21").apiKeys.create({ email: "router2@example.com", agreed: true, tier: "pro" } as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(caller("198.51.100.21").apiKeys.create({ email: "nope", agreed: true })).rejects.toMatchObject({ code: "BAD_REQUEST", message: "That is not an email address." });
+    // Without the box (18 or older, and the Terms) no key is made and nothing is kept.
+    for (const input of [{ email: "minor@example.com" }, { email: "minor@example.com", agreed: false }]) {
+      await expect(caller("198.51.100.22").apiKeys.create(input as never)).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    }
+    expect(await keys.listKeysForOperator("minor@example.com")).toEqual([]);
     await expect(caller().apiKeys.revoke({ key: "short" })).rejects.toMatchObject({ code: "BAD_REQUEST" });
     await expect(caller().apiKeys.revoke({ key: made.key })).resolves.toEqual({ prefix: made.key.slice(0, 10) });
     await expect(caller().apiKeys.revoke({ key: made.key })).rejects.toMatchObject({ code: "NOT_FOUND", message: "That key is not in use." });
-    const warned = await Promise.allSettled([1, 2, 3, 4].map(index => caller("198.51.100.30").apiKeys.create({ email: `burst${index}@example.com` })));
+    const warned = await Promise.allSettled([1, 2, 3, 4].map(index => caller("198.51.100.30").apiKeys.create({ email: `burst${index}@example.com`, agreed: true })));
     expect(warned.filter(result => result.status === "fulfilled")).toHaveLength(3);
     expect(warned.filter(result => result.status === "rejected")).toHaveLength(1);
   });

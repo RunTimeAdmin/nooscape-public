@@ -12,6 +12,7 @@ import { API_V1_SPEC, apiV1SpecFor } from "./apiV1Spec";
 import { externalKey } from "./ingestion/erc8004Chain";
 import { ARC_CHAIN, BASE_CHAIN, CELO_CHAIN, ETHEREUM_CHAIN, GNOSIS_CHAIN, MONAD_CHAIN } from "./ingestion/erc8004Chains";
 import { resetRateLimits } from "./rateLimit";
+import { registrationFileFlag, selfDeclared, type StoredClaims } from "./registrationClaims";
 
 /**
  * The REST API and the switches of Ethereum, Base and Arc (docs/multichain-erc8004-2026-10-20.md, stage 3). With every switch off the
@@ -81,7 +82,7 @@ const STATS_READ: StatsRead = {
 type Calls = { find: Array<{ protocols: readonly string[]; key: string }>; search: Array<{ query: string; protocols?: readonly string[] }> };
 
 /** The data layer holds one listing on each extra chain, and answers a lookup only for the key it is stored under. */
-function deps(calls: Calls): ApiV1Deps {
+function deps(calls: Calls, fields: Record<string, unknown>): ApiV1Deps {
   const byKey = new Map(EXTRA_CHAINS.map(chain => [API_CHAINS[chain].keyOf(idOf[chain]), chain] as const));
   return {
     now: () => NOW,
@@ -90,7 +91,7 @@ function deps(calls: Calls): ApiV1Deps {
       const chain = byKey.get(key);
       return chain && protocols.includes(CHAIN_OF[chain].protocol) ? [{ id: entryIdOf(chain), protocol: CHAIN_OF[chain].protocol, externalKey: key }] : [];
     },
-    getEntry: async id => entry(EXTRA_CHAINS.find(chain => entryIdOf(chain) === id)!),
+    getEntry: async id => entry(EXTRA_CHAINS.find(chain => entryIdOf(chain) === id)!, fields),
     search: async input => {
       calls.search.push(input);
       const wanted = EXTRA_CHAINS.filter(chain => (input.protocols ?? []).includes(CHAIN_OF[chain].protocol));
@@ -109,13 +110,13 @@ let server: Server | null = null;
 let base = "";
 let calls: Calls;
 
-async function start(features: string | undefined) {
+async function start(features: string | undefined, fields: Record<string, unknown> = {}) {
   await stop();
   if (features === undefined) delete process.env.VITE_FEATURES;
   else process.env.VITE_FEATURES = features;
   calls = { find: [], search: [] };
   const app = express();
-  registerApiV1(app, deps(calls));
+  registerApiV1(app, deps(calls, fields));
   await new Promise<void>(done => {
     server = app.listen(0, "127.0.0.1", () => done());
   });
@@ -257,6 +258,56 @@ describe("with one switch on", () => {
     expect(JSON.stringify(answer)).not.toMatch(/\b(tier_\d|trusted|trustworthy|certified|endorsed)\b/i);
     // The data layer was asked for that chain's registry only.
     expect(calls.find).toEqual([{ protocols: ["erc8004_base"], key: `eip155:8453:${BASE_CHAIN.identityRegistry}:12` }]);
+  });
+
+  it("gives what the registration file claims in the free lookup and the batch, the same facts as the check's flag", async () => {
+    const readAt = new Date("2026-10-19T06:00:00Z");
+    const registrationFile = registrationFileFlag("base", idOf.base, {
+      status: "read", readAt, lastAttemptAt: readAt, namesThisRegistry: true, claimedIds: "99", claimedWallets: WALLET, chainWalletStatus: "none", chainWallet: null, chainReadAt: readAt,
+    } as StoredClaims);
+    await start("chain_base", { registrationFile });
+    const spec = apiV1SpecFor(servedChains("chain_base"));
+    const answer = await body(await get(`/api/v1/agents/base/${idOf.base}`));
+    expect(problems(schemaOf("AgentResponse"), answer, "$", spec)).toEqual([]);
+    expect(answer.data.registration_file).toMatchObject({ present: true, file_status: "read", names_other_agent: true, other_agent_ids: ["99"], wallets_not_held: true, registry_wallet: null, file_read_at: readAt.toISOString() });
+    const batch = await body(await post("/api/v1/agents/batch", { agents: [{ chain: "base", id: idOf.base }] }));
+    expect(batch.data.results[0].agent.registration_file).toEqual(answer.data.registration_file);
+    const check = await body(await post("/api/v1/check", { agent: { chain: "base", id: idOf.base } }));
+    expect(check.data.results[0].flags.registration_file).toEqual(answer.data.registration_file);
+  });
+
+  it("says not_measured where files are not read, and null when the stored claims could not be read", async () => {
+    const spec = apiV1SpecFor(servedChains("chain_base"));
+    await start("chain_base");
+    const unmeasured = await body(await get(`/api/v1/agents/base/${idOf.base}`));
+    expect(unmeasured.data.registration_file).toMatchObject({ present: null, file_status: "not_measured" });
+    await start("chain_base", { registrationFile: null });
+    const unread = await body(await get(`/api/v1/agents/base/${idOf.base}`));
+    expect(unread.data.registration_file).toBeNull();
+    expect(problems(schemaOf("AgentResponse"), unread, "$", spec)).toEqual([]);
+  });
+
+  it("gives the agent's own words in the lookup and the batch, and not in the check or the search", async () => {
+    const readAt = new Date("2026-12-18T01:00:00Z");
+    const declared = JSON.stringify({ description: "Pays its bills.", descriptionCut: false, services: [{ name: "MCP", endpoint: "https://agents.example/mcp" }, { name: "email", endpoint: null }], servicesTotal: 2, x402: true });
+    const words = selfDeclared("base", { status: "read", readAt, lastAttemptAt: readAt, declared } as StoredClaims);
+    await start("chain_base", { selfDeclared: words });
+    const spec = apiV1SpecFor(servedChains("chain_base"));
+    const answer = await body(await get(`/api/v1/agents/base/${idOf.base}`));
+    expect(problems(schemaOf("AgentResponse"), answer, "$", spec)).toEqual([]);
+    expect(answer.data.self_declared).toEqual(words);
+    const batch = await body(await post("/api/v1/agents/batch", { agents: [{ chain: "base", id: idOf.base }] }));
+    expect(batch.data.results[0].agent.self_declared).toEqual(words);
+    const check = await body(await post("/api/v1/check", { agent: { chain: "base", id: idOf.base } }));
+    const search = await body(await get("/api/v1/agents/search?q=alice"));
+    expect(JSON.stringify([check, search])).not.toContain("Pays its bills.");
+    // Not stored on this chain, and not readable just now.
+    await start("chain_base");
+    expect((await body(await get(`/api/v1/agents/base/${idOf.base}`))).data.self_declared).toMatchObject({ file_status: "not_measured", description: null });
+    await start("chain_base", { selfDeclared: null });
+    const unread = await body(await get(`/api/v1/agents/base/${idOf.base}`));
+    expect(unread.data.self_declared).toBeNull();
+    expect(problems(schemaOf("AgentResponse"), unread, "$", spec)).toEqual([]);
   });
 
   it("does not know a chain whose switch is off, and says which chains it does", async () => {

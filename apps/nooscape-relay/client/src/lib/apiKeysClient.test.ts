@@ -21,7 +21,7 @@ const usageBody = {
   license: {},
   data: {
     key: { prefix: "nsk_kkkkkk", tier: "free" },
-    limits: { per_minute: 60, per_day: 1000 },
+    limits: { per_minute: 60, per_day: 50000 },
     today: { date: "2026-10-19", used: 12, remaining: 988, limit: 1000, resets_at: "2026-10-20T00:00:00.000Z" },
     days: [
       { date: "2026-10-19", total: 12, by_endpoint: { agent: 9, search: 2, usage: 1 } },
@@ -36,7 +36,7 @@ describe("the tiers on the page", () => {
   it("are the tiers the server enforces, in order, with the numbers written out", () => {
     const lines = tierLines();
     expect(lines.map(line => line.tier)).toEqual(["free", "builder", "pro"]);
-    expect(lines[0]).toEqual({ tier: "free", label: "Free", line: "60 a minute, 1,000 a day" });
+    expect(lines[0]).toEqual({ tier: "free", label: "Free", line: "60 a minute, 50,000 a day" });
     for (const line of lines) {
       expect(line.line).toContain(API_TIERS[line.tier].perMinute.toLocaleString("en-US"));
       expect(line.line).toContain(API_TIERS[line.tier].perDay.toLocaleString("en-US"));

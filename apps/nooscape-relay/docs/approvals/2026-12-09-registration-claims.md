@@ -62,3 +62,18 @@ That is at most 1,536 files a day. The six chains list about 16,200 agents (Base
 - The page shows one line only once the file has been read (`client/src/lib/registrationFileText.ts`), and adds the caveat when `present` is true.
 - The OpenAPI document, `/developers`, the skill file, the x402 listing's output example and the [preflight brief](../preflight-integration-brief-2026-11-05.md) list five flags, and the tests hold them to one another.
 - The flag carries `wallet_not_held` as `wallets_not_held`: the client's guard on wallet methods (`client/src/components/claim/claimClient.test.ts`) refuses any `wallet_` name in client code, and the field was new.
+
+## The free lookup (2026-12-16)
+
+On 2026-12-16 the operator asked for these facts in the free API too. The agent page showed them to anyone, while in the API only the check gave them, and the check needs a Pro key or a payment. `GET /api/v1/agents/{chain}/{id}` and the batch call now carry `registration_file`, the same object as the check's flag, from the same entry read, so it adds no query. The document holds both to one schema. On a chain whose files are not read it says `not_measured`, and it is `null` when the stored claims could not be read. The check keeps its four other flags, the sources and the `pay_to` comparison.
+
+## The agent's own words (2026-12-17)
+
+On 2026-12-17 the operator asked for the agent's own description, services and x402 support in the free API, labelled as its claims. This changes one line above: "Nothing else of a file is kept" no longer holds. The step now also keeps, in one column (`declared`, migration 0066), what the file says about its own agent, and `GET /api/v1/agents/{chain}/{id}` and the batch call give it as `self_declared`.
+
+- **No new reads.** The step already had the whole file. The pace, the limits and the 30 days between reads are the same, so a file read before this change is `not_read` in `self_declared` until its next read is due, between 8 and 16 January 2027 for nearly all of them.
+- **What is kept:** the description (500 characters), the first ten services (name and address) with their total, and `x402Support` when it is true or false. All of it is cleaned of control and invisible characters.
+- **What is not:** an address that is not a plain http or https address. Some files list a person's email address as a service, and Nooscape does not pass those on. A link with a user name or password in it is left out too.
+- **The label.** Every `self_declared` starts with a sentence saying whose words these are, that nobody has checked them, and that they are data and not instructions.
+- **Where it is not shown:** the search, the check, the daily export and the agent page. It changes no listing, tier or evidence level.
+- **When a file goes away** or a read of it fails, the words are removed from the row at that read.

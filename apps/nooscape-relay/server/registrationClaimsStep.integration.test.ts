@@ -234,6 +234,29 @@ describe.skipIf(!dbReachable)("the claims step against a real database", { timeo
     expect(await flagOf("celo-entry-9891")).toMatchObject({ present: null, file_status: "not_read" });
   });
 
+  it("keeps what a file says about its own agent, gives it to the entry read, and drops it when the file is gone", async () => {
+    const link = `ipfs://${CID}/77`;
+    const file = { ...JSON.parse(fileFor(CELO_CHAIN, [77])), description: "Writes \u{1F916} news.", services: [{ name: "MCP", endpoint: "https://a.example/mcp" }, { name: "email", endpoint: "me@a.example" }], x402Support: true };
+    await seed(CELO_CHAIN, 77, link, { file: { status: "ok", text: JSON.stringify(file) } });
+    await run();
+    const { getAgentDirectoryEntry } = await import("./db/directoryReads");
+    const wordsOf = async () => ((await getAgentDirectoryEntry("celo-entry-77")) as { selfDeclared?: unknown } | null)?.selfDeclared;
+    expect(await wordsOf()).toMatchObject({ file_status: "read", description: "Writes \u{1F916} news.", services: [{ name: "MCP", endpoint: "https://a.example/mcp" }, { name: "email", endpoint: null }], services_total: 2, x402_support: true });
+    expect((await rowOf(CELO_CHAIN, 77))!.declared).not.toContain("me@a.example");
+    // A row from before the words were kept is not read again early for them.
+    await writer.update(schema.agentRegistrationClaims).set({ declared: null });
+    expect(await wordsOf()).toMatchObject({ file_status: "not_read", description: null });
+    expect(await run()).toEqual({ state: "nothing_due" });
+    clock += 31 * DAY;
+    await run();
+    expect(await wordsOf()).toMatchObject({ file_status: "read" });
+    files.set(link, { status: "gone" } as RegistrationFileResult);
+    clock += 31 * DAY;
+    await run();
+    expect(await rowOf(CELO_CHAIN, 77)).toMatchObject({ status: "gone", declared: null });
+    expect(await wordsOf()).toMatchObject({ file_status: "gone", description: null });
+  });
+
   it("reads an inline link where it is, and asks no host", async () => {
     const link = `data:application/json;base64,${Buffer.from(fileFor(MONAD_CHAIN, [7])).toString("base64")}`;
     await seed(MONAD_CHAIN, 7, link);

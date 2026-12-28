@@ -118,6 +118,33 @@ describe.skipIf(!dbReachable)("the agent page when a part of it cannot be read",
     }
   });
 
+  it("gives the rule for search engines every visible chain entry once, and says whether its file was read", async () => {
+    const bare = { id: ENTRY_ID, displayName: "Robinhood agent one", registrant: null, locatorHost: null };
+    expect(await db.agentDirectorySearchRows()).toEqual([{ ...bare, fileRead: false }]);
+    const key = `eip155:4663:${REGISTRY}:1`;
+    const hash = "a".repeat(64);
+    await ddl.query("UPDATE agent_directory_entries SET profileUriHash = ? WHERE id = ?", [hash, ENTRY_ID]);
+    try {
+      const resolution = { id: "res-1", sourceId: "src-rh", externalKey: key, uriKind: "web", uri: "https://a.example/a.json", status: "resolved" as const, resolvedName: "One", lastAttemptAt: new Date() };
+      await writer.insert(schema.agentRegistrationResolutions).values({ ...resolution, uriHash: "b".repeat(64) });
+      // A name read from a link the entry no longer holds does not count.
+      expect((await db.agentDirectorySearchRows()).map(row => row.fileRead)).toEqual([false]);
+      await ddl.query("UPDATE agent_registration_resolutions SET uriHash = ?", [hash]);
+      expect(await db.agentDirectorySearchRows()).toEqual([{ ...bare, fileRead: true }]);
+      await ddl.query("DELETE FROM agent_registration_resolutions");
+      await writer.insert(schema.agentRegistrationClaims).values({ sourceId: "src-rh", externalKey: key, uriHash: hash, status: "failed" });
+      expect((await db.agentDirectorySearchRows()).map(row => row.fileRead)).toEqual([false]);
+      await ddl.query("UPDATE agent_registration_claims SET status = 'read'");
+      expect((await db.agentDirectorySearchRows()).map(row => row.fileRead)).toEqual([true]);
+      await ddl.query("UPDATE agent_directory_entries SET hidden = true WHERE id = ?", [ENTRY_ID]);
+      expect(await db.agentDirectorySearchRows()).toEqual([]);
+    } finally {
+      await ddl.query("DELETE FROM agent_registration_resolutions");
+      await ddl.query("DELETE FROM agent_registration_claims");
+      await ddl.query("UPDATE agent_directory_entries SET hidden = false, profileUriHash = NULL WHERE id = ?", [ENTRY_ID]);
+    }
+  });
+
   it("serves the entry and says nothing when nothing is wrong", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const entry = await db.getAgentDirectoryEntry(ENTRY_ID);

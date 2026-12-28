@@ -7,11 +7,12 @@ export const API_TIER_NAMES = ["free", "builder", "pro"] as const;
 export type ApiTier = (typeof API_TIER_NAMES)[number];
 
 /**
- * What each tier may ask. The free tier's numbers are the plan's. The plan gives the paid tiers a daily limit and no per-minute one, so
+ * What each tier may ask. The free tier's day was the plan's 1,000 until 16 December 2026, which was less than a caller with no key can ask
+ * in a day (30 a minute, 43,200), so a key lowered the limit. The plan gives the paid tiers a daily limit and no per-minute one, so
  * those are mine and are placeholders, as the prices are.
  */
 export const API_TIERS: Record<ApiTier, { label: string; perMinute: number; perDay: number }> = {
-  free: { label: "Free", perMinute: 60, perDay: 1_000 },
+  free: { label: "Free", perMinute: 60, perDay: 50_000 },
   builder: { label: "Builder", perMinute: 300, perDay: 50_000 },
   pro: { label: "Pro", perMinute: 1_200, perDay: 500_000 },
 };

@@ -61,13 +61,34 @@ export function classifyRegistrationUri(uri: string): RegistrationUriKind | null
   return null;
 }
 
-/** Maps `ipfs://<cid>[<path>]` onto the configured gateway; null when the URI carries no CID. */
+/**
+ * Maps `ipfs://<cid>[<path>]` onto the configured gateway; null when the URI carries no CID, or when its path climbs out of
+ * its own CID on the gateway (`ipfs://<cid>/../../x`, also written `%2e%2e` or with backslashes, which a URL parser reads as
+ * `..` too, or behind an encoded slash, `%2f..%2f..` or `..%5c..`). The address is returned exactly as built: the parse only checks where it lands. An address that does not parse
+ * at all is returned unchanged, so a misconfigured gateway still shows as a failed fetch and not as a settled no_name.
+ */
 export function ipfsGatewayUrl(uri: string): string | null {
   const cidAndPath = uri.slice("ipfs://".length);
   if (cidAndPath.length === 0) return null;
   const configured = (process.env.NOOSCAPE_IPFS_GATEWAY || DEFAULT_IPFS_GATEWAY).trim();
   const base = configured.endsWith("/") ? configured : `${configured}/`;
-  return `${base}${cidAndPath}`;
+  const address = `${base}${cidAndPath}`;
+  const cid = cidAndPath.split(/[/?#\\]/, 1)[0] ?? "";
+  // A gateway that decodes %2f or %5c before it resolves dot segments would read `%2f..%2f..` as `/../..`, which a URL
+  // parser leaves alone; so the address is also checked with those two escapes read as the separators they spell.
+  const slashesRead = `${base}${cidAndPath.replace(/%2f/gi, "/").replace(/%5c/gi, "\\")}`;
+  let root: URL;
+  let landings: URL[];
+  try {
+    root = new URL(`${base}${cid}`);
+    landings = [new URL(address), new URL(slashesRead)];
+  } catch {
+    return address;
+  }
+  const inside = landings.every(
+    (landed) => landed.origin === root.origin && (landed.pathname === root.pathname || landed.pathname.startsWith(`${root.pathname}/`)),
+  );
+  return inside ? address : null;
 }
 
 /** True when `ipfs://<x>[/path]` starts with something that can be a CID, so a link like `ipfs://placeholder/7` is never asked of a gateway. */

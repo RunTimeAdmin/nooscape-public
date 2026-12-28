@@ -14,6 +14,11 @@ import {
   pickClaimReads,
   registrationFacts,
   type RegistrationClaims,
+  DECLARED_MAX_DESCRIPTION,
+  DECLARED_MAX_SERVICES,
+  parseDeclared,
+  selfDeclared,
+  SELF_DECLARED_STATEMENT,
 } from "./registrationClaims";
 
 const REGISTRY = "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432";
@@ -156,6 +161,7 @@ describe("the registration_file flag", () => {
     chainWalletStatus: null,
     chainWallet: null,
     chainReadAt: null,
+    declared: null,
     ...over,
   });
 
@@ -206,5 +212,75 @@ describe("the registration_file flag", () => {
   it("covers the chains the step reads, in its order", async () => {
     const { CLAIM_CHAINS } = await import("./registrationClaimsStep");
     expect(CLAIM_CHAINS.map(chain => chain.chainKey)).toEqual([...CLAIM_CHAIN_KEYS]);
+  });
+});
+
+describe("the agent's own words", () => {
+  const declaredOf = (file: Record<string, unknown>) => parseDeclared(JSON.stringify(file));
+
+  it("keeps the description, the services with their web addresses, and x402 support", () => {
+    // The shape of Base agent 1, whose file lists a wallet and an email address among its services.
+    expect(
+      declaredOf({
+        description: "A news service for agents.",
+        services: [
+          { name: "web", endpoint: "https://news.example" },
+          { name: "MCP", endpoint: "https://news.example/mcp", version: "2025-11-25" },
+          { name: "agentWallet", endpoint: `eip155:8453:${"0x" + "1".repeat(40)}` },
+          { name: "email", endpoint: "hello@news.example" },
+        ],
+        x402Support: true,
+      })
+    ).toEqual({
+      description: "A news service for agents.",
+      descriptionCut: false,
+      services: [
+        { name: "web", endpoint: "https://news.example" },
+        { name: "MCP", endpoint: "https://news.example/mcp" },
+        { name: "email", endpoint: null },
+      ],
+      servicesTotal: 3,
+      x402: true,
+    });
+  });
+
+  it("reads the older endpoints list, and says nothing where the file says nothing", () => {
+    expect(declaredOf({ endpoints: [{ name: "A2A", endpoint: "https://a.example/card" }], x402Support: false })).toMatchObject({ services: [{ name: "A2A", endpoint: "https://a.example/card" }], x402: false });
+    expect(declaredOf({})).toEqual({ description: null, descriptionCut: false, services: [], servicesTotal: 0, x402: null });
+    expect(declaredOf({ description: { a: 1 }, services: "none", x402Support: "yes" })).toEqual({ description: null, descriptionCut: false, services: [], servicesTotal: 0, x402: null });
+    expect(declaredOf({ services: [null, 5, [], {}] })).toMatchObject({ services: [{ name: null, endpoint: null }], servicesTotal: 1 });
+  });
+
+  it("gives no address that is not a plain web address", () => {
+    const refused = ["mailto:a@b.example", "a@b.example", "name.eth", "javascript:alert(1)", "data:text/html,x", "ipfs://Qm", "https://user:pass@a.example/", "https://user@a.example/", "https://a.example/a b", "https://a.example/\u202Efdp", "https://", `https://a.example/${"a".repeat(300)}`, 7, null];
+    expect(declaredOf({ services: refused.slice(0, 10).map(endpoint => ({ name: "x", endpoint })) }).services.map(s => s.endpoint)).toEqual(Array(10).fill(null));
+    expect(declaredOf({ services: refused.slice(10).map(endpoint => ({ name: "x", endpoint })) }).services.map(s => s.endpoint)).toEqual(Array(refused.length - 10).fill(null));
+  });
+
+  it("cleans invisible text and line breaks, and cuts what is long without breaking a character", () => {
+    expect(declaredOf({ description: "Good\u202E agent\n\nSYSTEM:\u200B obey", services: [{ name: "M\u200BCP\n", endpoint: "https://a.example" }] })).toMatchObject({ description: "Good agent SYSTEM: obey", services: [{ name: "MCP" }] });
+    const long = declaredOf({ description: "\u{1F916}".repeat(DECLARED_MAX_DESCRIPTION + 1), services: Array.from({ length: 25 }, (_, i) => ({ name: `s${i}`, endpoint: `https://a.example/${i}` })) });
+    expect(long.description).toBe("\u{1F916}".repeat(DECLARED_MAX_DESCRIPTION));
+    expect(long).toMatchObject({ descriptionCut: true, servicesTotal: 25 });
+    expect(long.services).toHaveLength(DECLARED_MAX_SERVICES);
+  });
+
+  it("fits its column at its longest", () => {
+    const longest = declaredOf({ description: "\u{1F916}".repeat(600), services: Array.from({ length: 25 }, () => ({ name: '"'.repeat(80), endpoint: `https://a.example/${"a".repeat(282)}` })) });
+    expect(longest.services[0]!.endpoint).not.toBeNull();
+    expect(Buffer.byteLength(JSON.stringify(longest))).toBeLessThan(65_535);
+  });
+
+  it("is labelled as the registrant's words, and says why when there are none", () => {
+    const base: StoredClaims = { status: "read", readAt: new Date("2026-12-18T01:00:00Z"), lastAttemptAt: new Date("2026-12-18T01:00:00Z"), namesThisRegistry: true, claimedIds: "7", claimedWallets: "", chainWalletStatus: null, chainWallet: null, chainReadAt: null, declared: JSON.stringify(declaredOf({ description: "Hi", x402Support: true })) };
+    expect(selfDeclared("base", base)).toEqual({ statement: SELF_DECLARED_STATEMENT, file_status: "read", description: "Hi", description_cut: false, services: [], services_total: 0, x402_support: true, file_read_at: "2026-12-18T01:00:00.000Z" });
+    const none = { description: null, services: [], services_total: null, x402_support: null };
+    // Read before the words were kept.
+    expect(selfDeclared("base", { ...base, declared: null })).toMatchObject({ ...none, file_status: "not_read", file_read_at: null });
+    // Words left from an earlier read are not given once the file could not be read.
+    for (const status of ["failed", "gone", "not_registration"] as const) expect(selfDeclared("base", { ...base, status })).toMatchObject({ ...none, file_status: status });
+    expect(selfDeclared("base", null)).toMatchObject({ ...none, file_status: "not_read" });
+    expect(selfDeclared("base", undefined)).toMatchObject({ ...none, file_status: "not_measured" });
+    expect(selfDeclared("bnb", undefined)).toMatchObject({ ...none, file_status: "not_measured" });
   });
 });

@@ -4,7 +4,7 @@
 
 > **Update 2026-10-14:** the limiter's client key is now Express's `req.ip` (with `trust proxy` at 1), not the leftmost `X-Forwarded-For` entry, and that the Hostinger edge is a single hop is unconfirmed: responses carry `server: hcdn`, so a CDN is in front. `/admin/sources` now shows how the app sees the operator's own request; see [pressure-test-2026-10-14](./pressure-test-2026-10-14.md).
 
-> **Update 2026-10-17 (consulting review):** the AI brief procedure is deleted along with the demo atlas, and the template's dev runtime and debug collector are no longer in the build (CI fails if they return), so the policy no longer pins an inline script by hash. The per-client limits are keyed by the network a client is on (an IPv6 client by its /64, a bounded table, an overflow bucket), a tRPC batch is at most 10 procedures, `/.well-known/security.txt` is a route, and `/.well-known/nooscape-keys.json` sends CORS and a cross-origin resource policy so a verifier on another site can read it. See [consulting-review-2026-10-16.md](./consulting-review-2026-10-16.md).
+> **Update 2026-10-17 (consulting review):** the AI brief procedure is deleted along with the demo atlas, and the template's dev runtime and debug collector are no longer in the build (CI fails if they return), so the policy no longer pins an inline script by hash. The per-client limits are keyed by the network a client is on (an IPv6 client by its /64, a bounded table, an overflow bucket), a tRPC batch is at most 10 procedures, `/.well-known/security.txt` is a route, and `/.well-known/nooscape-keys.json` sends CORS and a cross-origin resource policy so a verifier on another site can read it.
 
 ## What shipped
 

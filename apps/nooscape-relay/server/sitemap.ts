@@ -6,15 +6,17 @@ import { catchPath, SITE_ORIGIN } from "@shared/owlsCatch";
 import { isCircuitOpenError } from "./dbBreaker";
 import { listLiveAtlasRecords } from "./db";
 import { readCatchArchive } from "./owlsCatch";
+import { searchListings } from "./searchListings";
 
 /**
  * The sitemap that /sitemap.xml serves. The fixed pages are listed in client/public/sitemap.xml, which the build copies next to
  * the app; this adds the pages that come and go: one for each reviewed record that is served now (the records the public
- * reads serve, withdrawals out) and one for each day the Owl found a catch. Acknowledged directory entries are not listed: each
- * is a thin page that says what a source listed, and its head asks search engines to leave it out (server/routeHead.ts).
+ * reads serve, withdrawals out), one for each day the Owl found a catch, and one for each acknowledged entry that search engines
+ * are invited to index (server/searchListings.ts). The other acknowledged entries are not listed: each is a thin page that says
+ * what a source listed, and its head asks search engines to leave it out (server/routeHead.ts).
  *
  * A search engine reads this once in a while, so the answer is made at most every ten minutes and sent with a one hour cache
- * header. If the database cannot be read the fixed pages are still sent, with whatever was last read for the other two lists,
+ * header. If the database cannot be read the fixed pages are still sent, with whatever was last read for the other lists,
  * and never an error: a sitemap that failed would be worse than a short one.
  */
 
@@ -66,12 +68,15 @@ export type SitemapDeps = {
   readAgentIds: () => Promise<string[]>;
   /** The dates of the days that have a catch, newest first. */
   readCatchDates: () => Promise<string[]>;
+  /** The ids of the acknowledged entries search engines may index. */
+  readListingIds: () => Promise<string[]>;
   now: () => number;
 };
 
 const defaultDeps: SitemapDeps = {
   readAgentIds: async () => (await listLiveAtlasRecords()).map(record => record.agentId),
   readCatchDates: async () => (await readCatchArchive(SITEMAP_MAX_CATCH_DAYS)).map(view => view.date),
+  readListingIds: async () => Array.from(await searchListings()),
   now: () => Date.now(),
 };
 
@@ -79,8 +84,8 @@ type List = { urls: string[]; until: number };
 
 /** Makes the lists the sitemap adds to the fixed pages, each held for ten minutes, and keeps the last good one when a read fails. */
 export function dynamicSitemapUrls(deps: SitemapDeps = defaultDeps) {
-  const held: { agents: List | null; catches: List | null } = { agents: null, catches: null };
-  const refresh = async (name: "agents" | "catches", read: () => Promise<string[]>, toUrl: (value: string) => string, sort: boolean) => {
+  const held: { agents: List | null; catches: List | null; listings: List | null } = { agents: null, catches: null, listings: null };
+  const refresh = async (name: "agents" | "catches" | "listings", read: () => Promise<string[]>, toUrl: (value: string) => string, sort: boolean) => {
     const at = deps.now();
     const current = held[name];
     if (current && current.until > at) return current.urls;
@@ -96,8 +101,12 @@ export function dynamicSitemapUrls(deps: SitemapDeps = defaultDeps) {
     }
   };
   return async (): Promise<string[]> => {
-    const [catches, agents] = await Promise.all([refresh("catches", deps.readCatchDates, catchDayUrl, false), refresh("agents", deps.readAgentIds, agentUrl, true)]);
-    return [...catches, ...agents];
+    const [catches, agents, listings] = await Promise.all([
+      refresh("catches", deps.readCatchDates, catchDayUrl, false),
+      refresh("agents", deps.readAgentIds, agentUrl, true),
+      refresh("listings", deps.readListingIds, agentUrl, true),
+    ]);
+    return [...catches, ...agents, ...listings];
   };
 }
 
