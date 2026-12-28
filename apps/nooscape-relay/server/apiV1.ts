@@ -25,11 +25,12 @@ import {
   type UsageReport,
 } from "./apiKeys";
 import { readAgentWalletOnChain, WALLET_NOT_READ, type WalletRead } from "./agentWallet";
+import { chainsLastPass } from "./chainsLastPass";
 import { checkFlags, checkRequestSchemaFor, CHECK_RESULT_LIMIT, CHECK_STATEMENT, hostOfUrl, payToResult, type CheckFlagsInput, type PayToResult } from "./apiCheck";
-import { findVisibleDirectoryEntriesByKey, getAgentDirectoryEntry, listVisibleDirectoryKeys, MAX_AGENT_ENTRY_ACTIVITY_EVENTS, readAgentCheckFacts, searchAgentDirectory } from "./db";
+import { findVisibleDirectoryEntriesByKey, getAgentDirectoryEntry, getDb, listVisibleDirectoryKeys, MAX_AGENT_ENTRY_ACTIVITY_EVENTS, readAgentCheckFacts, searchAgentDirectory } from "./db";
 import { readDatabaseRoom, type DatabaseRoom } from "./databaseRoom";
 import { isCircuitOpenError } from "./dbBreaker";
-import { listRelayKeys } from "./evidence";
+import { listRelayKeys, sealEvidencePayload } from "./evidence";
 import { agentsExportFiles } from "./exportRetention";
 import { evidencePacketSchema } from "./evidencePacketSchema";
 import { clientKeyFrom, consumeRateLimit, peekRateLimit, retryAfterSeconds } from "./rateLimit";
@@ -128,6 +129,10 @@ export type ApiV1Deps = {
   webhooks?: WebhookService | null;
   /** How much room the database has (finding R3 of the outside audit of 2026-11-05): absent when the index is not to carry it, null when it cannot be read. */
   databaseRoom?: () => Promise<DatabaseRoom | null>;
+  /** When each served chain's registry was last read to the end, for a check's sources. Absent, or a read that fails: null. */
+  chainsLastPass?: (served: readonly ApiChain[]) => Promise<Record<string, string | null>>;
+  /** Signs a check's answer with the key /.well-known/nooscape-keys.json lists. Absent: the relay's own evidence key. */
+  seal?: (payload: Record<string, unknown>) => ReturnType<typeof sealEvidencePayload>;
   /** The relay's own key list, which the free verify endpoint checks a packet's key against (the list /.well-known/nooscape-keys.json publishes). */
   relayKeys?: () => readonly RelayKey[];
   /** The folder the daily agents export is read from (stage D6), or null when none is set. Absent: no export is offered. */
@@ -140,6 +145,11 @@ export const defaultApiV1Deps: ApiV1Deps = {
   now: () => new Date(),
   databaseRoom: readDatabaseRoom,
   relayKeys: listRelayKeys,
+  seal: sealEvidencePayload,
+  chainsLastPass: async served => {
+    const db = await getDb();
+    return db ? chainsLastPass(db, served) : {};
+  },
   exportsDir: exportsDirFromEnv,
   findEntries: findVisibleDirectoryEntriesByKey,
   getEntry: getAgentDirectoryEntry,
@@ -375,7 +385,7 @@ function usageAnswer(record: ApiKeyRecord, report: UsageReport, now: Date): Reco
 }
 
 /** One listing's check: who it is, the evidence level, the five flags and the sources they were read from. */
-function checkResult(chain: ApiChain, externalKey: string, entry: Entry, facts: CheckFlagsInput["facts"], now: Date) {
+function checkResult(chain: ApiChain, externalKey: string, entry: Entry, facts: CheckFlagsInput["facts"], now: Date, lastPass: string | null) {
   const read = (entry as { registrationRead?: { checked: boolean; readAt: Date | string | null } | null }).registrationRead ?? null;
   const ratings = (entry as { ratings?: { measuredThroughBlock: number | null } | null }).ratings ?? null;
   return {
@@ -393,6 +403,7 @@ function checkResult(chain: ApiChain, externalKey: string, entry: Entry, facts: 
     flags: checkFlags({ chain, now, entry: entry as unknown as CheckFlagsInput["entry"], facts }),
     sources: {
       registry: sourceOf(chain, externalKey, entry),
+      registry_last_pass_at: lastPass,
       activity_through_block: facts.activityThroughBlock,
       ratings_measured_through_block: ratings?.measuredThroughBlock ?? null,
       registration_read_at: read?.checked ? iso(read.readAt) : null,
@@ -402,13 +413,31 @@ function checkResult(chain: ApiChain, externalKey: string, entry: Entry, facts: 
 
 export type CheckResult = ReturnType<typeof checkResult> & { pay_to?: PayToResult };
 
-function checkAnswer(subject: { type: "agent" | "wallet" | "url"; value: string; host: string | null }, results: CheckResult[], matchedTotal: number, capped: boolean, now: Date): ApiEnvelope<Record<string, unknown>> {
-  return {
+/**
+ * A check's answer, signed. The signature covers `signed_payload`, the exact text of the rest of the answer, the way the daily export's
+ * manifest is signed, so a wallet or an escrow can keep the answer as a record of what Nooscape said and when, and check it later
+ * against /.well-known/nooscape-keys.json. It vouches for what was said, not for the agent.
+ */
+function checkAnswer(seal: NonNullable<ApiV1Deps["seal"]>, subject: { type: "agent" | "wallet" | "url"; value: string; host: string | null }, results: CheckResult[], matchedTotal: number, capped: boolean, now: Date) {
+  const payload = {
     api_version: "v1",
     as_of: now.toISOString(),
     source: { kind: "check", subject: subject.type },
     license: API_LICENSE,
     data: { subject, statement: CHECK_STATEMENT, matched_total: matchedTotal, matched_total_capped: capped, results },
+  } satisfies ApiEnvelope<Record<string, unknown>>;
+  const sealed = seal(payload);
+  return {
+    ...payload,
+    signed_payload: sealed.canonicalPayload,
+    signature: {
+      algorithm: "Ed25519" as const,
+      value: sealed.signature,
+      payload_sha256: sealed.integrityHash,
+      key_id: sealed.relayKeyId,
+      public_key_pem: sealed.relayPublicKeyPem,
+      key_list: `${PAGE_ORIGIN}/.well-known/nooscape-keys.json`,
+    },
   };
 }
 
@@ -962,11 +991,18 @@ export function apiV1Router(deps: ApiV1Deps = defaultApiV1Deps): Router {
       if (!parsed.success) return fail(res, "bad_request", describeFailure(parsed.error.issues));
       const request = parsed.data;
       const now = deps.now();
+      const seal = deps.seal ?? sealEvidencePayload;
+      // When each chain's registry was last read to the end. It dates the answer and is not part of it, so a read that fails says null.
+      let lastPasses: Record<string, string | null> | null = null;
+      const lastPassOf = async (chain: ApiChain) => {
+        if (lastPasses === null) lastPasses = deps.chainsLastPass ? await deps.chainsLastPass(served).catch(() => ({})) : {};
+        return lastPasses[chain] ?? null;
+      };
       const forRegistry = async (chain: ApiChain, key: string, entry: Entry) => {
         const facts = await deps.checkFacts(entry.id);
         // A free answer says "not measured" when a ledger cannot be read. A paid one is not given in that state, so no one is charged for it.
         if (facts === null && res.locals.pay) throw new Error("the check facts could not be read");
-        return checkResult(chain, key, entry, facts ?? { activityThroughBlock: null, solana: null }, now);
+        return checkResult(chain, key, entry, facts ?? { activityThroughBlock: null, solana: null }, now, await lastPassOf(chain));
       };
       res.set("Cache-Control", "no-store");
 
@@ -987,7 +1023,7 @@ export function apiV1Router(deps: ApiV1Deps = defaultApiV1Deps): Router {
         }
         // A payment is for the one question it was made for, so the address is part of it.
         const subject = `agent|${found.chain}|${agentId}|${request.agent.registry ?? ""}${payTo ? `|pay_to=${payTo.address}` : ""}`;
-        return void (await respond(deps, res, subject, checkAnswer({ type: "agent", value: `${found.chain}/${agentId}`, host: null }, [payTo ? { ...result, pay_to: payTo } : result], 1, false, now)));
+        return void (await respond(deps, res, subject, checkAnswer(seal, { type: "agent", value: `${found.chain}/${agentId}`, host: null }, [payTo ? { ...result, pay_to: payTo } : result], 1, false, now)));
       }
 
       // A wallet or an endpoint URL: the listings it matches exactly, newest first, up to the limit.
@@ -1012,7 +1048,7 @@ export function apiV1Router(deps: ApiV1Deps = defaultApiV1Deps): Router {
       // A full page may not be every match: the count is then "at least" what is listed, and no cursor exists yet.
       const capped = page.entries.length >= CHECK_RESULT_LIMIT;
       // A question that matches no listing is answered and not charged for, as an agent that is not listed is.
-      await respond(deps, res, `${request.wallet ? "wallet" : "url"}|${request.wallet ?? request.url}|${request.chain ?? ""}`, checkAnswer({ type: request.wallet ? "wallet" : "url", value: request.wallet ?? request.url!, host }, results, results.length, capped, now), results.length > 0);
+      await respond(deps, res, `${request.wallet ? "wallet" : "url"}|${request.wallet ?? request.url}|${request.chain ?? ""}`, checkAnswer(seal, { type: request.wallet ? "wallet" : "url", value: request.wallet ?? request.url!, host }, results, results.length, capped, now), results.length > 0);
     })
   );
 

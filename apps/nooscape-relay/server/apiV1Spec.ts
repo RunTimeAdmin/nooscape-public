@@ -717,10 +717,11 @@ const checkResult = {
     sources: {
       type: "object",
       description: "Where each fact was read, and how far each ledger is read through.",
-      required: ["registry", "activity_through_block", "ratings_measured_through_block", "registration_read_at"],
+      required: ["registry", "registry_last_pass_at", "activity_through_block", "ratings_measured_through_block", "registration_read_at"],
       additionalProperties: false,
       properties: {
         registry: { $ref: "#/components/schemas/AgentSource" },
+        registry_last_pass_at: { ...nullableDateTime, description: "When Nooscape last finished reading this chain's registry, or null when that could not be read." },
         activity_through_block: nullable("integer", { description: "EVM registries: the block the identity ledger is read through." }),
         ratings_measured_through_block: nullable("integer"),
         registration_read_at: nullableDateTime,
@@ -773,7 +774,7 @@ const checkRequest = {
 
 const checkResponse = {
   type: "object",
-  required: ["api_version", "as_of", "source", "license", "data"],
+  required: ["api_version", "as_of", "source", "license", "data", "signed_payload", "signature"],
   additionalProperties: false,
   properties: {
     api_version: { const: "v1" },
@@ -795,6 +796,21 @@ const checkResponse = {
         matched_total: { type: "integer", description: "How many listings were checked. A wallet or url answers for at most 10, newest first." },
         matched_total_capped: { type: "boolean", description: "True when the search page was full, so there may be more listings than were checked." },
         results: { type: "array", items: { $ref: "#/components/schemas/CheckResult" } },
+      },
+    },
+    signed_payload: { type: "string", description: "The exact text that was signed. Parsed, it is this answer without signed_payload and signature." },
+    signature: {
+      type: "object",
+      description: "Signs what Nooscape answered and when. It does not vouch for the agent.",
+      required: ["algorithm", "value", "payload_sha256", "key_id", "public_key_pem", "key_list"],
+      additionalProperties: false,
+      properties: {
+        algorithm: { const: "Ed25519" },
+        value: { type: "string", description: "Base64 Ed25519 signature over the UTF-8 bytes of signed_payload." },
+        payload_sha256: { type: "string", description: "SHA-256 of signed_payload, in hex." },
+        key_id: { type: "string" },
+        public_key_pem: { type: "string" },
+        key_list: { type: "string", format: "uri", description: "Where the site publishes its keys, to check key_id and the key against." },
       },
     },
   },
@@ -1268,7 +1284,7 @@ export const API_V1_SPEC = {
         operationId: "check",
         summary: "Pre-flight facts for an agent, a wallet or an endpoint URL.",
         description:
-          "Needs a Pro key, or a payment for the call (x402): with no key the answer is 402 with the price, and a request that carries a payment is answered like one that carries a Pro key. A payment is charged only for an answer that was built and delivered. Give exactly one of agent, wallet or url. For each listing: the evidence level, five dated flags (first seen, ownership changes, revoked feedback share, fleet size, registration file) and the sources they were read from. Facts only: there is no score and no verdict, and a flag that is present is a fact to weigh and not a finding. A wallet or a url answers for the listings it matches exactly, newest first, up to 10. Nothing is fetched from the endpoint. An agent may also carry pay_to, an address that is set against the wallet the agent's registry holds: the result then has a pay_to block that says whether they match, differ or the registry holds none, and that is one read of the agent's chain made when the request is made. The request counts once against the key's limits.",
+          "Needs a Pro key, or a payment for the call (x402): with no key the answer is 402 with the price, and a request that carries a payment is answered like one that carries a Pro key. A payment is charged only for an answer that was built and delivered. Give exactly one of agent, wallet or url. For each listing: the evidence level, five dated flags (first seen, ownership changes, revoked feedback share, fleet size, registration file) and the sources they were read from. Facts only: there is no score and no verdict, and a flag that is present is a fact to weigh and not a finding. A wallet or a url answers for the listings it matches exactly, newest first, up to 10. Nothing is fetched from the endpoint. An agent may also carry pay_to, an address that is set against the wallet the agent's registry holds: the result then has a pay_to block that says whether they match, differ or the registry holds none, and that is one read of the agent's chain made when the request is made. The request counts once against the key's limits. The answer is signed with Ed25519 by a key listed at /.well-known/nooscape-keys.json: signed_payload is the exact text signed, so the answer can be kept and checked later. The signature says what Nooscape answered and when, and nothing more about the agent.",
         security: [{ bearerAuth: [] }, {}],
         parameters: [payParameter],
         requestBody: { required: true, content: { "application/json": { schema: ref("CheckRequest") } } },

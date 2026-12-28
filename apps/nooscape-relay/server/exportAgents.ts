@@ -5,12 +5,13 @@ import { join } from "node:path";
 import { PassThrough } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { createGzip } from "node:zlib";
-import { and, asc, eq, gt, inArray, max } from "drizzle-orm";
+import { and, asc, eq, gt, inArray } from "drizzle-orm";
 import { agentDirectoryEntries, agentDirectoryListingPins, bscEntryEvidence, ingestionSources } from "../drizzle/schema";
 import { API_CHAINS, agentIdOfKey, apiChainOfProtocol, servedChains, type ApiChain } from "./apiChains";
 import { API_LICENSE } from "./apiLicense";
 import { ACKNOWLEDGED_STATEMENT, PAGE_ORIGIN } from "./apiV1";
 import { registrationReadOf } from "./bscRegistrationRead";
+import { chainsLastPass } from "./chainsLastPass";
 import { directoryVisibilityCondition, getDb, requireDb, sanitizeDirectoryEntry } from "./db";
 import { sealEvidencePayload } from "./evidence";
 import { AGENTS_DATASET, agentsExportFiles } from "./exportRetention";
@@ -156,21 +157,6 @@ async function* readExportRows(db: Db, served: readonly ApiChain[], batchSize: n
     if (batch.length < batchSize) return;
     after = batch[batch.length - 1]!.id;
   }
-}
-
-/** When each served chain's sources last finished a pass: the newest of its active sources, or null when none has. */
-async function chainsLastPass(db: Db, served: readonly ApiChain[]): Promise<Record<string, string | null>> {
-  const rows = await db
-    .select({ protocol: ingestionSources.protocol, last: max(ingestionSources.lastSuccessfulAt) })
-    .from(ingestionSources)
-    .where(eq(ingestionSources.state, "active"))
-    .groupBy(ingestionSources.protocol);
-  const out: Record<string, string | null> = {};
-  for (const chain of served) {
-    const times = rows.filter(row => API_CHAINS[chain].protocols.includes(row.protocol) && row.last).map(row => new Date(row.last as unknown as string).getTime());
-    out[chain] = times.length > 0 ? new Date(Math.max(...times)).toISOString() : null;
-  }
-  return out;
 }
 
 /** What the manifest says, and what is signed: the signature covers `signed_payload`, the exact text of `payload`. */
