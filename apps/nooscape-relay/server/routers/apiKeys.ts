@@ -35,8 +35,8 @@ const keyText = z.string().trim().regex(KEY_PATTERN, "That is not an API key.");
 const keyId = z.string().min(1).max(36);
 
 export const apiKeysRouter = router({
-  /** A free key for an email, shown once. */
-  create: publicProcedure.input(z.object({ email }).strict()).mutation(({ input, ctx }) => answering(() => createApiKey({ email: input.email, clientKey: clientKeyFrom(ctx.req) }))),
+  /** A free key for an email, shown once. `agreed` is the form's box (18 or older, and the Terms): no key is made without it, and it is not stored. */
+  create: publicProcedure.input(z.object({ email, agreed: z.literal(true) }).strict()).mutation(({ input, ctx }) => answering(() => createApiKey({ email: input.email, clientKey: clientKeyFrom(ctx.req) }))),
 
   /** Ends the key the caller holds. */
   revoke: publicProcedure.input(z.object({ key: keyText }).strict()).mutation(({ input }) => answering(() => revokeApiKey(input.key))),

@@ -46,6 +46,7 @@ export default function DeveloperKeys() {
   const create = trpc.apiKeys.create.useMutation();
   const revoke = trpc.apiKeys.revoke.useMutation();
   const [email, setEmail] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [made, setMade] = useState<Made | null>(null);
   const [makeError, setMakeError] = useState<string | null>(null);
   const [copied, setCopied] = useState<"yes" | "no" | null>(null);
@@ -66,12 +67,14 @@ export default function DeveloperKeys() {
 
   async function makeKey(event: FormEvent) {
     event.preventDefault();
+    if (!agreed) return;
     setMakeError(null);
     setCopied(null);
     try {
-      const result = await create.mutateAsync({ email: email.trim() });
+      const result = await create.mutateAsync({ email: email.trim(), agreed });
       setMade({ key: result.key, tier: result.tier });
       setEmail("");
+      setAgreed(false);
       setEnded(null);
     } catch (error) {
       setMakeError(messageOf(error));
@@ -160,7 +163,11 @@ export default function DeveloperKeys() {
               <input id="key-email" className={input} type="email" inputMode="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} aria-describedby="key-email-hint" disabled={create.isPending} />
               <p id="key-email-hint" className="mt-1 text-xs text-ns-ink-dim">{EMAIL_USE_LINE}</p>
             </div>
-            <button type="submit" className={pill} disabled={create.isPending || email.trim().length === 0}>
+            <label className="flex min-h-11 items-center gap-3 text-sm leading-6 text-ns-ink">
+              <input type="checkbox" required className="size-5 shrink-0 accent-ns-radar focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ns-radar" checked={agreed} onChange={event => setAgreed(event.target.checked)} disabled={create.isPending} />
+              <span>I am 18 or older and I agree to the <Link href="/terms" className={linkClass} target="_blank" rel="noopener">Terms</Link>.</span>
+            </label>
+            <button type="submit" className={pill} disabled={create.isPending || email.trim().length === 0 || !agreed}>
               {create.isPending ? "Making the key…" : "Make a key"}
             </button>
           </form>

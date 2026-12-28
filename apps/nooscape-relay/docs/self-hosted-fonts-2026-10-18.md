@@ -1,6 +1,6 @@
 # Self-hosted fonts (2026-10-18)
 
-The site used two typefaces, Space Grotesk and DM Mono, loaded from Google Fonts (`fonts.googleapis.com` for the stylesheet and `fonts.gstatic.com` for the files). For a site whose pitch is evidence and privacy, that was a third-party request on every first visit, and the privacy page said so ("Google receives your address and browser details when a page loads"). It was item L6 of the [consulting review](./consulting-review-2026-10-16.md) and was held for the operator's go, because it changes the privacy page and the content security policy in the same commit. The operator agreed on 2026-10-18.
+The site used two typefaces, Space Grotesk and DM Mono, loaded from Google Fonts (`fonts.googleapis.com` for the stylesheet and `fonts.gstatic.com` for the files). For a site whose pitch is evidence and privacy, that was a third-party request on every first visit, and the privacy page said so ("Google receives your address and browser details when a page loads"). It was item L6 of the consulting review and was held for the operator's go, because it changes the privacy page and the content security policy in the same commit. The operator agreed on 2026-10-18.
 
 ## What changed
 

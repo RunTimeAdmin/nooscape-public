@@ -209,7 +209,3 @@ Issues and pull requests are welcome. Read [`CONTRIBUTING.md`](CONTRIBUTING.md) 
 ## License
 
 The code is released under the [MIT License](LICENSE). The facts and records Nooscape produces are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): you may copy, share and adapt them, commercially too, if you credit Nooscape with the attribution line every answer carries (`license.attribution`). Text that registrants published stays theirs and is shown as published. The [terms](https://nooscape.si/terms) still set the rate limits for reading the data from the service. The Nooscape name and logo are not part of the code license or the data license.
-
-## About this repository
-
-This is the public home of Nooscape's source, started from a snapshot taken on 21 October 2026 and refreshed from the private repository's main on 14 December 2026. Earlier history lives in a private archive, so the pull request and commit numbers that the docs and code comments mention (for example "PR 174") refer to that archive, and a few records are withheld from this tree and replaced with a short note.

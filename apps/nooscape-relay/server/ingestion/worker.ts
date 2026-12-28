@@ -4,6 +4,7 @@ import { runBscRaters } from "../bscRatersRun";
 import { runBscRegistrationFiles } from "../bscRegistrationFiles";
 import { runChainNames } from "../chainNames";
 import { runRegistrationClaims } from "../registrationClaimsStep";
+import { runX402Payees } from "../x402PayeesStep";
 import { chainRatingsTooLate, runChainRatings } from "../chainRatings";
 import { recheckClaims } from "../claims";
 import { runRobinhoodNames } from "../robinhoodNames";
@@ -137,6 +138,14 @@ const runRegistrationClaimsStep = (tickStartedAt: number) =>
   );
 
 /**
+ * Best-effort, after the claims for the same reasons: the payee step asks the hosts of listed agents, without paying, where they want an x402
+ * payment sent, and keeps the dates of each answer (docs/approvals/2026-12-16-x402-seller-payees.md). It asks other people's hosts, so it runs
+ * only on a tick that claimed sources, and it never throws; with its tables missing it does nothing. Nothing public reads what it writes.
+ */
+const runX402PayeesStep = (tickStartedAt: number) =>
+  bestEffort("nooscape_x402_payees_failed", "Unknown x402 payees error", async () => skippedIfLate("x402_payees", await runX402Payees({ tickStartedAt }), tickStartedAt));
+
+/**
  * Best-effort, after the SAID names for the same reasons: the ratings step counts the NewFeedback and FeedbackRevoked events of the reputation
  * registry of each chain the identity pass reads beyond BNB Chain, so that the chain's "Ratings recorded" figure is a count and not "not
  * measured" (docs/extra-chain-ratings-2026-10-21.md). It reads the chain, so it runs only on a tick that claimed sources, at most once in 30
@@ -187,6 +196,7 @@ export async function runRateLimitedIngestionTick(): Promise<WorkerTickResult> {
     await runSaidNamesStep(tickStartedAt);
     await runChainNamesStep(tickStartedAt);
     await runRegistrationClaimsStep(tickStartedAt);
+    await runX402PayeesStep(tickStartedAt);
     await runChainRatingsStep(tickStartedAt);
     await runClaimRecheckStep();
   }

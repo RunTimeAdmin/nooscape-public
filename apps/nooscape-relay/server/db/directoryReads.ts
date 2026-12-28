@@ -1,11 +1,11 @@
 /** The directory's public reads: entries, counts, chain stats, samples and the facts an agent page and the check read. Part of server/db.ts, which re-exports every module of this folder. */
-import { and, asc, desc, eq, gte, inArray, isNotNull, lte, max, notInArray, sql } from "drizzle-orm";
-import { agentDirectoryChainActivity, chainReputationCounts, agentDirectoryChainLinks, agentDirectoryListingPins, agentDirectoryEntries, agentRegistrationClaims, agentReputationEvents, agentSolanaActivity, bscEntryEvidence, evidenceEvents, ingestionSources, sourceObservationRuns, sourceObservations, sourceProjectionDecisions } from "../../drizzle/schema";
+import { and, asc, desc, eq, gte, inArray, isNotNull, lte, max, ne, notInArray, sql } from "drizzle-orm";
+import { agentDirectoryChainActivity, chainReputationCounts, agentDirectoryChainLinks, agentDirectoryListingPins, agentDirectoryEntries, agentRegistrationClaims, agentRegistrationResolutions, agentReputationEvents, agentSolanaActivity, bscEntryEvidence, evidenceEvents, ingestionSources, sourceObservationRuns, sourceObservations, sourceProjectionDecisions } from "../../drizzle/schema";
 import { isMissingTable, noteSectionFailure } from "../driverErrors";
 import { evmIdentityChain, handoutWindowAt } from "../ingestion/evmIdentityChains";
 import { BSC_NOT_CHECKED, registrationReadOf, type BscRegistrationRead } from "../bscRegistrationRead";
 import { erc8004ChainOfProtocol } from "../ingestion/erc8004Chains";
-import { CLAIM_CHAIN_KEYS, registrationFileFlag, type RegistrationFileFlag, type StoredClaims } from "../registrationClaims";
+import { CLAIM_CHAIN_KEYS, registrationFileFlag, selfDeclared, type RegistrationFileFlag, type SelfDeclared, type StoredClaims } from "../registrationClaims";
 import { publicDisplayName, sanitizePublicText } from "../publicText";
 import { buildArrivals, ARRIVALS_NEWEST_PER_CHAIN, ARRIVALS_WINDOW_HOURS, type Arrivals } from "@shared/arrivals";
 import { buildChainStats, buildExtraChainStats, CHAINS, extraChainsOn, extraProtocolOf, listedChainOf, parseProtocolList, protocolsOf, type ChainStat, type ChainStatsInput, type ExtraChainKey, type ExtraChainStat, type RegistryProfile } from "@shared/chains";
@@ -112,6 +112,33 @@ export async function readAgentDirectoryHeadFacts(id: string): Promise<{ display
     .where(and(eq(agentDirectoryEntries.id, id), directoryVisibilityCondition()))
     .limit(1);
   return row ?? null;
+}
+
+/** What the rule for search engines needs of a listed entry (server/searchListings.ts). */
+export type SearchRow = { id: string; displayName: string; registrant: string | null; locatorHost: string | null; fileRead: boolean };
+
+/**
+ * Every visible entry of the chain registries, with whether its registration file was read: by the claims step, or by a name step
+ * from the link the entry holds now. Catalog entries have no registration and are left out. One pass over the listed entries, so
+ * only the six-hour cache in server/searchListings.ts calls it.
+ */
+export async function agentDirectorySearchRows(): Promise<SearchRow[]> {
+  const db = requireDb(await getDb());
+  const rows = await db
+    .select({
+      id: agentDirectoryEntries.id,
+      displayName: agentDirectoryEntries.displayName,
+      registrant: agentDirectoryEntries.registrant,
+      locatorHost: agentDirectoryEntries.locatorHost,
+      claims: agentRegistrationClaims.status,
+      name: agentRegistrationResolutions.status,
+    })
+    .from(agentDirectoryEntries)
+    .innerJoin(ingestionSources, eq(agentDirectoryEntries.sourceId, ingestionSources.id))
+    .leftJoin(agentRegistrationClaims, and(eq(agentRegistrationClaims.sourceId, agentDirectoryEntries.sourceId), eq(agentRegistrationClaims.externalKey, agentDirectoryEntries.externalKey)))
+    .leftJoin(agentRegistrationResolutions, and(eq(agentRegistrationResolutions.sourceId, agentDirectoryEntries.sourceId), eq(agentRegistrationResolutions.uriHash, agentDirectoryEntries.profileUriHash)))
+    .where(and(directoryVisibilityCondition(), ne(agentDirectoryEntries.protocol, "catalog")));
+  return rows.map(({ claims, name, ...row }) => ({ ...row, fileRead: claims === "read" || name === "resolved" }));
 }
 
 /**
@@ -342,6 +369,7 @@ export async function getAgentDirectoryEntry(id: string) {
   // missing nothing has been read; any other failure leaves the field null and the page says nothing. Another chain has no such field.
   const claimsChain = erc8004ChainOfProtocol(row.protocol);
   let registrationFile: RegistrationFileFlag | null = null;
+  let declared: SelfDeclared | null = null;
   if (claimsChain && (CLAIM_CHAIN_KEYS as readonly string[]).includes(claimsChain.chainKey)) {
     const agentId = selected.externalKey.slice(selected.externalKey.lastIndexOf(":") + 1);
     try {
@@ -356,6 +384,7 @@ export async function getAgentDirectoryEntry(id: string) {
           chainWalletStatus: agentRegistrationClaims.chainWalletStatus,
           chainWallet: agentRegistrationClaims.chainWallet,
           chainReadAt: agentRegistrationClaims.chainReadAt,
+          declared: agentRegistrationClaims.declared,
           uriHash: agentRegistrationClaims.uriHash,
         })
         .from(agentRegistrationClaims)
@@ -364,9 +393,12 @@ export async function getAgentDirectoryEntry(id: string) {
       // A row read from another link than the one the entry carries now says nothing about the file it links to today.
       const current = stored && stored.uriHash === selected.profileUriHash ? (stored as StoredClaims) : null;
       registrationFile = registrationFileFlag(claimsChain.chainKey, agentId, current);
+      declared = selfDeclared(claimsChain.chainKey, current);
     } catch (error) {
-      if (isMissingTable(error)) registrationFile = registrationFileFlag(claimsChain.chainKey, agentId, null);
-      else noteSectionFailure("Entry registration file", error);
+      if (isMissingTable(error)) {
+        registrationFile = registrationFileFlag(claimsChain.chainKey, agentId, null);
+        declared = selfDeclared(claimsChain.chainKey, null);
+      } else noteSectionFailure("Entry registration file", error);
     }
   }
   // An operator pin on this entry's registration. The table comes with the boot runner (migration 0056); until it is there, or if it cannot be
@@ -391,7 +423,7 @@ export async function getAgentDirectoryEntry(id: string) {
     ratings,
     pin,
     ...(row.protocol === "erc8004_bsc" ? { registrationRead } : {}),
-    ...(claimsChain && (CLAIM_CHAIN_KEYS as readonly string[]).includes(claimsChain.chainKey) ? { registrationFile } : {}),
+    ...(claimsChain && (CLAIM_CHAIN_KEYS as readonly string[]).includes(claimsChain.chainKey) ? { registrationFile, selfDeclared: declared } : {}),
   });
 }
 

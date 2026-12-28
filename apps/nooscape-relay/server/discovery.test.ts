@@ -40,7 +40,7 @@ describe("the page for a model", () => {
     for (const endpoint of served.endpoints) expect(text).toContain(`- \`${endpoint.method} ${endpoint.path}\`: ${endpoint.summary}`);
     for (const chain of served.chains) expect(text).toContain(`- ${chain.chain}: ${chain.label} (registries: ${chain.registries.join(", ")})`);
     expect(text).toContain("Robinhood Chain, BNB Chain, Solana, Base and Arc and keeps what it read");
-    expect(text).toContain("- Free: 60 requests a minute and 1,000 a day.");
+    expect(text).toContain("- Free: 60 requests a minute and 50,000 a day.");
     expect(text).toContain("- Builder: 300 requests a minute and 50,000 a day.");
     expect(text).toContain("- Pro: 1,200 requests a minute and 500,000 a day.");
     expect(text).toContain("With no key, 30 requests a minute are allowed from one IP address.");

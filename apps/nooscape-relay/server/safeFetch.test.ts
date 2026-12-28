@@ -365,6 +365,13 @@ describe("the answer", () => {
     expect(result.ok && result.latencyMs).toBeGreaterThanOrEqual(0);
   });
 
+  it("keeps 1 KiB of a header, and 8 KiB of the one that carries x402 payment terms", async () => {
+    const { resolve } = dns({ "a.example.com": [PUBLIC_A] });
+    const { request } = scripted([{ status: 402, headers: { "x-long": "a".repeat(9000), "Payment-Required": "b".repeat(9000) } }]);
+    const result = await safeFetch("https://a.example.com/pay", {}, { resolve, request });
+    expect(result.ok && [result.headers["x-long"]!.length, result.headers["payment-required"]!.length]).toEqual([1024, 8192]);
+  });
+
   it("keeps the first bytes up to the cap, says it was cut, and hashes what it kept", async () => {
     const { resolve } = dns({ "a.example.com": [PUBLIC_A] });
     const big = Buffer.alloc(SAFE_FETCH_MAX_BODY_BYTES * 3, "x");

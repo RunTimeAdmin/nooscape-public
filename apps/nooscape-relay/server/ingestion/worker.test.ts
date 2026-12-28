@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   runSaidNames: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
   runChainNames: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
   runRegistrationClaims: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
+  runX402Payees: vi.fn(async (_options?: { tickStartedAt?: number }) => ({ state: "completed" })),
   recheckClaims: vi.fn(async () => ({ checked: 0, revoked: 0, unavailable: 0, stoppedBy: "done" as const })),
   runChainRatings: vi.fn(async (_options: { tickStartedAt: number }): Promise<unknown[]> => []),
   chainRatingsTooLate: vi.fn((_tickStartedAt: number, _now: number) => false),
@@ -55,6 +56,7 @@ vi.mock("../bscRegistrationFiles", () => ({ runBscRegistrationFiles: mocks.runBs
 vi.mock("../saidNames", () => ({ runSaidNames: mocks.runSaidNames }));
 vi.mock("../chainNames", () => ({ runChainNames: mocks.runChainNames }));
 vi.mock("../registrationClaimsStep", () => ({ runRegistrationClaims: mocks.runRegistrationClaims }));
+vi.mock("../x402PayeesStep", () => ({ runX402Payees: mocks.runX402Payees }));
 vi.mock("../claims", () => ({ recheckClaims: mocks.recheckClaims }));
 vi.mock("../chainRatings", () => ({ runChainRatings: mocks.runChainRatings, chainRatingsTooLate: mocks.chainRatingsTooLate }));
 vi.mock("./runA2a", () => ({ runApprovedA2aSource: mocks.runApprovedA2aSource }));
@@ -326,6 +328,26 @@ describe("runRateLimitedIngestionTick", () => {
       mocks.claimDueIngestionSources.mockResolvedValueOnce({ config: {}, sources: [s8004], reason: "due" });
       await runRateLimitedIngestionTick();
       expect(mocks.runBscRegistrationFiles).toHaveBeenCalledTimes(1);
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("runs the x402 payee step on a tick that claimed sources, never on a paused or held-back one, and never lets it fail the tick", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const s8004 = scheduledSource("src-8004", "solana_8004");
+      for (const reason of ["paused", "rate_limited"] as const) {
+        mocks.claimDueIngestionSources.mockResolvedValueOnce({ config: {}, sources: [], reason });
+        await runRateLimitedIngestionTick();
+      }
+      expect(mocks.runX402Payees).not.toHaveBeenCalled();
+      mocks.runX402Payees.mockRejectedValueOnce(new Error("payees down"));
+      mocks.claimDueIngestionSources.mockResolvedValueOnce({ config: {}, sources: [s8004], reason: "due" });
+      expect(await runRateLimitedIngestionTick()).toMatchObject({ state: "completed", failedSourceIds: [] });
+      expect(mocks.runX402Payees).toHaveBeenCalledWith({ tickStartedAt: expect.any(Number) });
+      expect(mocks.runChainRatings).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(String(errorLog.mock.calls[0]![0]))).toEqual({ event: "nooscape_x402_payees_failed", message: "payees down" });
     } finally {
       errorLog.mockRestore();
     }

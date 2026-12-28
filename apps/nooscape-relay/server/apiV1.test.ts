@@ -919,8 +919,8 @@ describe("a key", () => {
     expect(last!.headers.get("x-ratelimit-limit")).toBe("60");
     expect(last!.headers.get("x-ratelimit-remaining")).toBe("0");
     expect(last!.headers.get("x-api-tier")).toBe("free");
-    expect(last!.headers.get("x-quota-limit")).toBe("1000");
-    expect(last!.headers.get("x-quota-remaining")).toBe("940");
+    expect(last!.headers.get("x-quota-limit")).toBe("50000");
+    expect(last!.headers.get("x-quota-remaining")).toBe("49940");
     expect(last!.headers.get("x-quota-reset")).toBe(MIDNIGHT.toISOString());
     expect(problems(schemaOf("AgentResponse"), await body(last!))).toEqual([]);
     const refused = await get("/api/v1/agents/robinhood/7", { headers: bearer(KEY_FREE) });
@@ -1093,7 +1093,7 @@ describe("GET /api/v1/usage", () => {
     expect(problems(schemaOf("UsageResponse"), answer)).toEqual([]);
     expect(answer.data.key).toEqual({ prefix: "nsk_aaaaaa", tier: "free" });
     expect(answer.data.limits).toEqual({ per_minute: API_TIERS.free.perMinute, per_day: API_TIERS.free.perDay });
-    expect(answer.data.today.limit).toBe(1000);
+    expect(answer.data.today.limit).toBe(50000);
     expect(answer.data.days[1]).toEqual({ date: "2026-10-18", total: 5, by_endpoint: { search: 5 } });
     expect(JSON.stringify(answer)).not.toContain(KEY_FREE);
     // The call to read the usage is itself a counted request.

@@ -286,30 +286,27 @@ describe("the workflow", () => {
   });
 
   const NOT_DOCS = "steps.scope.outputs.docs_only != 'true'";
-  /** The condition each step after the scope step must carry: the one for a change that is not documentation, and these three. */
+  /** The condition each step after the scope step must carry: the one for a change that is not documentation, and this one. */
   const CONDITIONS: Record<string, string> = {
     "Documentation only": "steps.scope.outputs.docs_only == 'true'",
-    "Tests ran on the pull request": `${NOT_DOCS} && github.event_name == 'push'`,
-    Test: `${NOT_DOCS} && github.event_name != 'push'`,
   };
 
-  it("puts a condition on every step after the scope step: not documentation, and for the tests and the two notes, what they say", () => {
+  it("puts a condition on every step after the scope step: not documentation, and for the note, what it says", () => {
     const names = steps.map(label);
     const after = steps.slice(names.indexOf("Scope") + 1);
     expect(after.length).toBeGreaterThan(5);
     for (const block of after) expect(conditionOf(block), label(block)).toBe(CONDITIONS[label(block)] ?? NOT_DOCS);
   });
 
-  it("skips the tests on a push to main and nothing else on one: the type check and the build still run", () => {
+  it("runs the whole gate on a push to main, the tests too, so the merged tree is tested before the deploy branch moves", () => {
     const names = steps.map(label);
     const byName = (name: string) => steps[names.indexOf(name)]!;
-    expect(conditionOf(byName("Test"))).toContain("github.event_name != 'push'");
-    for (const name of ["Install", "Typecheck", "Build", "No template tooling in the build", "No dev-tool attributes in the build", "Dependency audit (advisory)"]) {
+    for (const name of ["Install", "Typecheck", "Test", "Build", "No template tooling in the build", "No dev-tool attributes in the build", "Dependency audit (advisory)"]) {
       expect(conditionOf(byName(name)), name).toBe(NOT_DOCS);
     }
-    // Only the test step and its note look at the event: nothing else is left out of a push.
+    // No step looks at the event, so nothing is left out of a push.
     const lookAtEvent = steps.filter(block => (conditionOf(block) ?? "").includes("github.event_name")).map(label);
-    expect(lookAtEvent.sort()).toEqual(["Test", "Tests ran on the pull request"]);
+    expect(lookAtEvent).toEqual([]);
   });
 
   it("can still be started by hand, which runs the whole gate on main", () => {

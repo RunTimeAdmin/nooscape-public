@@ -10,11 +10,11 @@
 # `gate` unreported, and the `main` ruleset requires `gate`, so a docs-only pull
 # request or push could not merge. See apps/nooscape-relay/scripts/ci-scope.mjs.
 #
-# A push to main skips the tests, which ran on the pull request and are most of the
-# run. It keeps the secret scan, the install, the type check and the build, which
-# is what catches two pull requests that were each fine and do not fit together.
-# To run the full gate on main, start this workflow by hand (Actions, CI, Run
-# workflow).
+# A push to main runs the whole gate, tests included. Each pull request is tested
+# against the main it started from, and the ruleset does not ask for it to be up
+# to date, so two pull requests that were each fine can break each other once both
+# are merged. Only the merged tree shows that, and the deploy branch moves only
+# after this run passes (deploy-ref.yml). It costs about six minutes a merge.
 name: CI
 
 on:
@@ -93,10 +93,6 @@ jobs:
         if: steps.scope.outputs.docs_only == 'true'
         run: echo "Only documentation changed. The install, type check, tests, build and audit were skipped. The secret scan ran." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Tests ran on the pull request
-        if: steps.scope.outputs.docs_only != 'true' && github.event_name == 'push'
-        run: echo "A push to main does not run the tests, which ran on the pull request. Start this workflow by hand for the full gate." >> "$GITHUB_STEP_SUMMARY"
-
       # The pnpm version comes from the packageManager field in package.json.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.scope.outputs.docs_only != 'true'
@@ -119,7 +115,7 @@ jobs:
         run: pnpm check
 
       - name: Test
-        if: steps.scope.outputs.docs_only != 'true' && github.event_name != 'push'
+        if: steps.scope.outputs.docs_only != 'true'
         run: pnpm test
         env:
           # The default in gateIntegration.test.ts, stated here so the wiring is visible.

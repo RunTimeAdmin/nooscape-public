@@ -456,6 +456,20 @@
       "when": 1796841687334,
       "tag": "0064_registration_claims_collation",
       "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "5",
+      "when": 1797392029158,
+      "tag": "0065_x402_payees",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "5",
+      "when": 1797392089158,
+      "tag": "0066_registration_declared",
+      "breakpoints": true
     }
   ]
 }

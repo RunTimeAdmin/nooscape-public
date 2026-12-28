@@ -17,7 +17,7 @@ A read-only JSON API under `/api/v1`, separate from the tRPC the site's own page
 
 **Every answer** carries `api_version`, `as_of` (for an agent, when Nooscape last saw it at its source; for a search, when it ran), `source` (the chain, the registry, the key the agent is stored under, first and last seen, the mint block where known) and `license`. Errors are `{ "error": { "code", "message" } }` with `bad_request`, `not_found`, `ambiguous`, `method_not_allowed`, `rate_limited` or `unavailable`.
 
-**An agent** is the directory entry the site's own agent page reads (`getAgentDirectoryEntry`), so the two cannot disagree: name, registrant, locator host, dates, the evidence block, the look-alike counts, chain activity, a ratings summary, the twin on another chain, and the claim. The evidence block says `layer: "acknowledged"` always. On BNB Smart Chain, `level` is `checked_unproven` or `not_checked` (the registration read, in the words the site uses). There is no tier, no score and no verdict, and a test fails if one appears.
+**An agent** is the directory entry the site's own agent page reads (`getAgentDirectoryEntry`), so the two cannot disagree: name, registrant, locator host, dates, the evidence block, the look-alike counts, chain activity, a ratings summary, the twin on another chain, what its registration file claims beside the registry (`registration_file`, since 16 December 2026, the facts the page shows and the check's flag gives), what that file says about its own agent (`self_declared`, since 17 December 2026: the registrant's words, labelled as theirs), and the claim. The evidence block says `layer: "acknowledged"` always. On BNB Smart Chain, `level` is `checked_unproven` or `not_checked` (the registration read, in the words the site uses). There is no tier, no score and no verdict, and a test fails if one appears.
 
 **A claim** shows as `claim.owner_text` with the statement "Written by the claim holder. Nooscape has not checked it", only for a claim in force, and `null` while it is on hold. The API reads claims through the public `claim.state` procedure, so it does not import the claim module and the guard on who may import it still holds.
 
@@ -79,18 +79,18 @@ A key is a way to ask for more. It raises the limit, unlocks three calls, and ne
 | `GET /api/v1/usage` | What the key has used today against its day, and the last 30 days by endpoint. Needs a key. |
 | `/admin/sources`, "API keys" | The operator lists keys (the newest 50, or one email's), sets a tier by hand, ends a key. |
 
-Making and ending a key go through the site's tRPC (`apiKeys.create`, `apiKeys.revoke`), so `/api/v1` stays read only apart from the batch call, which reads from a body and writes nothing.
+Making and ending a key go through the site's tRPC (`apiKeys.create`, `apiKeys.revoke`; since 16 December 2026 `create` also needs `agreed: true`, the form's box for being 18 or older and agreeing to the Terms, which is not stored), so `/api/v1` stays read only apart from the batch call, which reads from a body and writes nothing.
 
 ## The limits
 
 | | Per minute | Per day |
 |---|---|---|
 | No key | 30 from one address | none |
-| Free | 60 | 1,000 |
+| Free | 60 | 50,000 |
 | Builder | 300 | 50,000 |
 | Pro | 1,200 | 500,000 |
 
-- The free numbers are the plan's. **The Builder and Pro per-minute numbers are mine and are placeholders**, as the prices are. The plan gives those tiers a daily limit only.
+- The free day was the plan's 1,000 until 16 December 2026. A caller with no key can ask 43,200 times a day (30 a minute, no daily limit), so a free key lowered the limit. It is now 50,000, the same as Builder's, and a test holds every tier at or above what no key gets. **The Builder and Pro per-minute numbers are mine and are placeholders**, as the prices are. The plan gives those tiers a daily limit only.
 - A key also counts against a ceiling of **300 requests a minute from one address**, whatever its tier, so a key that is stolen, or several held behind one address, do not multiply an allowance.
 - A key that is wrong is refused with **401** and does not fall back to the public limit, so a typo is not mistaken for a slow API. Guessing is counted against the address (20 a minute), so a run of guesses stops. From an address that has used its 20, a key the server has not read in the last 30 seconds is refused with **429** before the database is read (a real key that is not held gets the same refusal until the minute is out), so a flood of made-up keys stops costing reads; a key in use is held in memory and is served.
 - The day is a UTC day. `429 quota_exceeded` carries `Retry-After` in seconds until 00:00 UTC. `429 rate_limited` is the minute.

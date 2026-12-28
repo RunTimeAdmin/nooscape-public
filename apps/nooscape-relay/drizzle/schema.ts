@@ -333,11 +333,55 @@ export const agentRegistrationClaims = mysqlTable(
     chainWalletStatus: mysqlEnum("chainWalletStatus", ["held", "none", "not_read"]),
     chainWallet: varchar("chainWallet", { length: 42 }),
     chainReadAt: timestamp("chainReadAt"),
+    /** What the file says about its own agent, as JSON (`Declared` in server/registrationClaims.ts). Null until a read has kept it. */
+    declared: text("declared"),
   },
   table => [
     primaryKey({ columns: [table.sourceId, table.externalKey], name: "agent_registration_claims_pk" }),
     index("agent_registration_claims_due_idx").on(table.sourceId, table.status, table.lastAttemptAt),
   ]
+);
+
+/**
+ * The hosts of listed agents, as the payee step last found them (server/x402PayeesStep.ts, docs/approvals/2026-12-16-x402-seller-payees.md):
+ * whether the host was found to ask for x402 payments, and the one resource that is asked each day. `resource` has a binary collation in the
+ * database (0065). Nothing public reads it.
+ */
+export const x402Hosts = mysqlTable(
+  "x402_hosts",
+  {
+    host: varchar("host", { length: 255 }).primaryKey(),
+    /** found: a resource is pinned · none_found: no payment terms could be found · failed: the search could not be finished, tried again later. */
+    status: mysqlEnum("status", ["found", "none_found", "failed"]).notNull(),
+    resource: varchar("resource", { length: 1024 }),
+    /** The resource named more payees on one network than are kept. */
+    changesOften: boolean("changesOften").default(false).notNull(),
+    /** Failed tries in a row. */
+    attempts: int("attempts").default(0).notNull(),
+    lastAttemptAt: timestamp("lastAttemptAt").defaultNow().notNull(),
+    /** When payment terms were last read. */
+    lastReadAt: timestamp("lastReadAt"),
+  },
+  table => [index("x402_hosts_due_idx").on(table.status, table.lastAttemptAt)]
+);
+
+/**
+ * Where a host asked to be paid: one row for each payee seen on one resource and network, with the first and the last day it was. A payee that
+ * goes away and returns keeps one row, without the gap. Rows of two resources are never compared. `network` and `payTo` have a binary collation
+ * in the database (0065), because two Solana addresses can differ by case alone.
+ */
+export const x402HostPayees = mysqlTable(
+  "x402_host_payees",
+  {
+    host: varchar("host", { length: 255 }).notNull(),
+    /** SHA-256 hex of the resource that was asked. */
+    resourceHash: varchar("resourceHash", { length: 64 }).notNull(),
+    network: varchar("network", { length: 100 }).notNull(),
+    payTo: varchar("payTo", { length: 128 }).notNull(),
+    firstSeenAt: timestamp("firstSeenAt").defaultNow().notNull(),
+    lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
+  },
+  table => [primaryKey({ columns: [table.host, table.resourceHash, table.network, table.payTo], name: "x402_host_payees_pk" })]
 );
 
 /**
