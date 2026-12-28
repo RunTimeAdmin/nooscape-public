@@ -149,7 +149,7 @@ apps/nooscape-relay/     The application
   server/                  Express, tRPC, the REST API, x402 and the worker
   shared/                  Types and rules used by both sides
   drizzle/                 SQL migrations
-  docs/                    Decision records, runbooks and the documentation index
+  docs/                    Technical notes, runbooks and the documentation index
   scripts/                 Build, CI and live-check scripts
   verifier/                The nooscape-verify package, a command and a library
   examples/                A runnable policy for the pre-flight check
@@ -191,15 +191,6 @@ The index is [`apps/nooscape-relay/docs/README.md`](apps/nooscape-relay/docs/REA
 | [Evidence key rotation](apps/nooscape-relay/docs/evidence-key-rotation.md) | How evidence is signed and how the key is changed |
 | [Worker operations](apps/nooscape-relay/docs/worker-operations.md) | How the scheduled ingestion worker runs |
 | [Security](SECURITY.md) | How to report a vulnerability |
-
-The root of the repository also holds dated design and research notes. They record decisions as they were made, so some are older than the code.
-
-| Note | What it covers |
-|---|---|
-| [`AGENT_TRUST_TIER_DESIGN.md`](AGENT_TRUST_TIER_DESIGN.md) | The thesis, the dedup pipeline, trust tiers 0 to 3 and the phased build plan |
-| [`INGEST_POINTS.md`](INGEST_POINTS.md) | Named ingest sources, their limits and the signals each gives |
-| [`SCOPE.md`](SCOPE.md) | The v1 chain scope decided on 7 October 2026. BNB Chain, Base, Ethereum, Monad, Gnosis and Celo were added after it. |
-| [`ARC_INGEST_RESEARCH.md`](ARC_INGEST_RESEARCH.md) | Arc: first-party evidence, source requirements and priorities |
 
 ### Independence
 
